@@ -4,18 +4,23 @@ import { TModal } from "@/components/ui/TModal";
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import DashboardLayout from "@/components/layout/DashboardLayout";
-import { useGetOrdersQuery, Order } from "@/redux/slices/orderApiSlice";
+import {
+  Order,
+  CompletedDatePreset,
+  CompletedOrdersParams,
+  useGetCompletedOrdersQuery,
+  useGetCompletedOrdersSummaryQuery,
+  useLazyGetOrderByIdQuery,
+} from "@/redux/slices/orderApiSlice";
 import { useAppSelector } from "@/redux/store/hooks";
 import { useBranch } from "@/lib/BranchContext";
-import { fetchTables } from "@/lib/api";
 import { useGetEmployeesQuery } from "@/redux/slices/employeeApiSlice";
+import { showToast } from "@/lib/toast";
 import {
   CheckCircle2,
   Search,
   RefreshCw,
-  Calendar,
   Filter,
-  User,
   CreditCard,
   Utensils,
   Layers,
@@ -25,12 +30,9 @@ import {
   IndianRupee,
   ReceiptIndianRupeeIcon,
   Eye,
-  FileSpreadsheet,
   Clock,
   UserCheck,
-  Building2,
   X,
-  ChefHat,
   Check,
   Printer,
 } from "lucide-react";
@@ -49,49 +51,20 @@ export default function CompletedOrdersPage() {
     activeBranch?.id && activeBranch.id !== "all" ? activeBranch.id : null;
 
   const isStaffRole = user?.role === "STAFF";
-  const isManagerOrOwner =
-    user?.role === "MANAGER" ||
-    user?.role === "BUSINESS_OWNER" ||
-    user?.role === "SUPER_ADMIN";
-
-  // Workforce employee records for staff filter dropdown
+  // Workforce employee records for the staff filter dropdown (owners / managers only)
   const { data: employeesRaw } = useGetEmployeesQuery(
-    currentOutletId
-      ? { outletId: currentOutletId, limit: 200, offset: 0 }
-      : undefined
+    currentOutletId ? { outletId: currentOutletId, limit: 200, offset: 0 } : undefined,
+    { skip: isStaffRole }
   );
   const allEmployees: any[] = Array.isArray(employeesRaw)
     ? employeesRaw
     : (employeesRaw as any)?.data || [];
-  const myEmployee = allEmployees.find((e: any) => e.userId === user?.id);
 
-  // Assigned tables for staff role
-  const [assignedTableNumbers, setAssignedTableNumbers] = useState<number[]>([]);
-  React.useEffect(() => {
-    async function loadTables() {
-      if (!currentOutletId || !isStaffRole) return;
-      const res = await fetchTables(currentOutletId);
-      if (res.ok && res.tables) {
-        const userId = user?.id;
-        const empId = myEmployee?.id;
-        if (userId || empId) {
-          const assigned = res.tables.filter(
-            (t) =>
-              (t.assignedStaffId &&
-                (t.assignedStaffId === userId || t.assignedStaffId === empId)) ||
-              ((t as any).staffId &&
-                ((t as any).staffId === userId || (t as any).staffId === empId))
-          );
-          setAssignedTableNumbers(assigned.map((t) => t.tableNumber));
-        }
-      }
-    }
-    loadTables();
-  }, [currentOutletId, myEmployee?.id, user?.id, isStaffRole]);
-
-  // Filters State
+  // Filters State. A staff member's own orders are picked out by the server.
+  const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [dateRange, setDateRange] = useState<"ALL" | "TODAY" | "YESTERDAY" | "THIS_WEEK" | "THIS_MONTH" | "CUSTOM">("ALL");
+  // Starts on today: "All time" adds up the outlet's whole history
+  const [dateRange, setDateRange] = useState<"ALL" | CompletedDatePreset | "CUSTOM">("TODAY");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [selectedStaff, setSelectedStaff] = useState<string>("ALL");
@@ -107,172 +80,80 @@ export default function CompletedOrdersPage() {
   const [printingOrder, setPrintingOrder] = useState<any>(null);
   const [printingKOT, setPrintingKOT] = useState<any>(null);
 
-  // Fetch completed orders from backend
+  // Search waits until typing pauses, so each keystroke isn't a request
+  React.useEffect(() => {
+    const timer = setTimeout(() => setSearchQuery(searchInput.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  // Every filter runs on the server; the list and the totals share them
+  const filterParams: CompletedOrdersParams = useMemo(
+    () => ({
+      datePreset: dateRange !== "ALL" && dateRange !== "CUSTOM" ? dateRange : undefined,
+      startDate: dateRange === "CUSTOM" ? startDate || undefined : undefined,
+      endDate: dateRange === "CUSTOM" ? endDate || undefined : undefined,
+      source: selectedSource !== "ALL" ? selectedSource : undefined,
+      paymentMethod: selectedPaymentMethod !== "ALL" ? selectedPaymentMethod : undefined,
+      placedByName: !isStaffRole && selectedStaff !== "ALL" ? selectedStaff : undefined,
+      search: searchQuery || undefined,
+    }),
+    [dateRange, startDate, endDate, selectedSource, selectedPaymentMethod, selectedStaff, isStaffRole, searchQuery]
+  );
+
+  // A filter change goes back to page 1 before rendering, so the old page number is never requested
+  const filterKey = `${JSON.stringify(filterParams)}|${pageSize}`;
+  const [pageFilterKey, setPageFilterKey] = useState(filterKey);
+  if (pageFilterKey !== filterKey) {
+    setPageFilterKey(filterKey);
+    setCurrentPage(1);
+  }
+
   const {
-    data: orders = [],
+    data: pageData,
     isLoading,
     isFetching,
-    refetch,
-  } = useGetOrdersQuery({
-    status: "COMPLETED",
-    startDate: startDate || undefined,
-    endDate: endDate || undefined,
-    source: selectedSource !== "ALL" ? selectedSource : undefined,
-    paymentMethod: selectedPaymentMethod !== "ALL" ? selectedPaymentMethod : undefined,
-  });
+    refetch: refetchPage,
+  } = useGetCompletedOrdersQuery({ ...filterParams, page: currentPage, limit: pageSize });
 
-  const rawList: Order[] = Array.isArray(orders)
-    ? orders
-    : (orders as any)?.data && Array.isArray((orders as any).data)
-      ? (orders as any).data
-      : [];
+  const {
+    data: summary,
+    isLoading: isSummaryLoading,
+    isFetching: isSummaryFetching,
+    refetch: refetchSummary,
+  } = useGetCompletedOrdersSummaryQuery(filterParams);
 
-  // Filter completed orders on frontend for staff & advanced criteria
-  const filteredCompletedOrders = useMemo(() => {
-    return rawList.filter((order) => {
-      // 1. Mandatory status check
-      if (order.status !== "COMPLETED") return false;
+  const refetch = () => {
+    refetchPage();
+    refetchSummary();
+  };
 
-      const tableNum =
-        order.tableNo !== undefined && order.tableNo !== null
-          ? Number(order.tableNo)
-          : (order as any).tableNumber !== undefined &&
-            (order as any).tableNumber !== null
-            ? Number((order as any).tableNumber)
-            : null;
-
-      // 2. Role-based scoping for Staff
-      if (isStaffRole) {
-        const staffNameMatch =
-          order.placedByName &&
-          user?.name &&
-          order.placedByName.toLowerCase().includes(user.name.toLowerCase());
-        const tableAssignedMatch =
-          tableNum !== null && assignedTableNumbers.includes(tableNum);
-        if (!staffNameMatch && !tableAssignedMatch) {
-          return false;
-        }
-      }
-
-      // 3. Manager / Owner Staff Filter
-      if (selectedStaff !== "ALL") {
-        if (
-          !order.placedByName ||
-          !order.placedByName.toLowerCase().includes(selectedStaff.toLowerCase())
-        ) {
-          return false;
-        }
-      }
-
-      // 4. Date Range Preset Filter
-      if (dateRange !== "ALL" && dateRange !== "CUSTOM") {
-        const orderDate = new Date(order.createdAt);
-        const now = new Date();
-
-        if (dateRange === "TODAY") {
-          if (orderDate.toDateString() !== now.toDateString()) return false;
-        } else if (dateRange === "YESTERDAY") {
-          const yesterday = new Date();
-          yesterday.setDate(now.getDate() - 1);
-          if (orderDate.toDateString() !== yesterday.toDateString()) return false;
-        } else if (dateRange === "THIS_WEEK") {
-          const weekAgo = new Date();
-          weekAgo.setDate(now.getDate() - 7);
-          if (orderDate < weekAgo) return false;
-        } else if (dateRange === "THIS_MONTH") {
-          const monthAgo = new Date();
-          monthAgo.setDate(now.getDate() - 30);
-          if (orderDate < monthAgo) return false;
-        }
-      }
-
-      // 5. Search query (Order #, ID, Table #, Staff name)
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchesId = order.id.toLowerCase().includes(q);
-        const matchesNo =
-          order.orderNo?.toLowerCase().includes(q) ||
-          (order as any).orderNumber?.toLowerCase().includes(q);
-        const matchesTable = tableNum !== null && String(tableNum).includes(q);
-        const matchesStaff =
-          order.placedByName && order.placedByName.toLowerCase().includes(q);
-        if (!matchesId && !matchesNo && !matchesTable && !matchesStaff) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-  }, [
-    rawList,
-    isStaffRole,
-    user?.name,
-    assignedTableNumbers,
-    selectedStaff,
-    dateRange,
-    searchQuery,
-  ]);
-
-  // Analytics Metrics
-  const totalRevenue = useMemo(
-    () => filteredCompletedOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0),
-    [filteredCompletedOrders]
-  );
-
-  // Money collected per method: each part of a split bill counts under its own method
-  const collectionsByMethod = useMemo(() => {
-    const totals: Record<string, { paise: number; bills: number }> = {
-      CASH: { paise: 0, bills: 0 },
-      UPI: { paise: 0, bills: 0 },
-      CARD: { paise: 0, bills: 0 },
-    };
-    let splitBills = 0;
-    for (const order of filteredCompletedOrders) {
-      const lines = getPaymentLines(order);
-      // Bills settled before payment parts were returned: the whole total in its one method
-      const parts = lines.length > 0
-        ? lines
-        : [{ method: order.paymentMethod || "CASH", amountPaise: Math.round((order.totalAmount || 0) * 100) }];
-      if (parts.length > 1) splitBills += 1;
-      const seen = new Set<string>();
-      for (const part of parts) {
-        if (!totals[part.method]) totals[part.method] = { paise: 0, bills: 0 };
-        totals[part.method].paise += part.amountPaise;
-        if (!seen.has(part.method)) totals[part.method].bills += 1;
-        seen.add(part.method);
-      }
+  // The full bill (outlet details, cashier) is loaded only when it's printed
+  const [loadOrder] = useLazyGetOrderByIdQuery();
+  const [loadingPrintId, setLoadingPrintId] = useState<string | null>(null);
+  const openPrint = async (order: Order, kind: "BILL" | "KOT") => {
+    setLoadingPrintId(order.id);
+    try {
+      const full = await loadOrder(order.id, true).unwrap();
+      if (kind === "BILL") setPrintingOrder(full);
+      else setPrintingKOT(full);
+    } catch {
+      showToast.error("Couldn't load this bill", "Please try again.");
+    } finally {
+      setLoadingPrintId(null);
     }
-    return { totals, splitBills };
-  }, [filteredCompletedOrders]);
+  };
 
-  const avgOrderValue = useMemo(
-    () =>
-      filteredCompletedOrders.length > 0
-        ? totalRevenue / filteredCompletedOrders.length
-        : 0,
-    [filteredCompletedOrders, totalRevenue]
-  );
+  const paginatedOrders: Order[] = pageData?.orders ?? [];
+  const totalOrders = pageData?.total ?? 0;
+  const totalRevenue = (summary?.revenuePaise ?? 0) / 100;
+  const avgOrderValue = (summary?.averageOrderPaise ?? 0) / 100;
+  const collectionsByMethod = {
+    totals: summary?.collections ?? {},
+    splitBills: summary?.splitBills ?? 0,
+  };
 
   // Pagination Math
-  const totalPages = Math.ceil(filteredCompletedOrders.length / pageSize) || 1;
-  const paginatedOrders = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return filteredCompletedOrders.slice(start, start + pageSize);
-  }, [filteredCompletedOrders, currentPage, pageSize]);
-
-  // Reset pagination on filter change
-  React.useEffect(() => {
-    setCurrentPage(1);
-  }, [
-    searchQuery,
-    dateRange,
-    startDate,
-    endDate,
-    selectedStaff,
-    selectedSource,
-    selectedPaymentMethod,
-    pageSize,
-  ]);
+  const totalPages = Math.ceil(totalOrders / pageSize) || 1;
 
   const getItemPrice = (item: any) =>
     ((item.unitPricePaise !== undefined
@@ -339,10 +220,10 @@ export default function CompletedOrdersPage() {
               Total Revenue (Completed)
             </p>
             <h3 className="text-2xl sm:text-3xl font-bold mt-1">
-              ₹{totalRevenue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+              {isSummaryLoading ? "…" : `₹${totalRevenue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`}
             </h3>
             <p className="text-[11px] text-emerald-200 mt-1 font-medium">
-              Across {filteredCompletedOrders.length} orders
+              Across {summary?.orderCount ?? 0} orders{isSummaryFetching && !isSummaryLoading ? " · updating…" : ""}
             </p>
           </div>
 
@@ -354,7 +235,7 @@ export default function CompletedOrdersPage() {
               Total Completed Tickets
             </p>
             <h3 className="text-2xl sm:text-3xl font-bold text-[#1B2A4A] mt-1">
-              {filteredCompletedOrders.length}
+              {isSummaryLoading ? "…" : summary?.orderCount ?? 0}
             </h3>
             <p className="text-[11px] text-gray-500 mt-1 font-medium">
               Filtered count
@@ -369,7 +250,7 @@ export default function CompletedOrdersPage() {
               Average Order Value
             </p>
             <h3 className="text-2xl sm:text-3xl font-bold text-[#1B2A4A] mt-1">
-              ₹{avgOrderValue.toFixed(2)}
+              {isSummaryLoading ? "…" : `₹${avgOrderValue.toFixed(2)}`}
             </h3>
             <p className="text-[11px] text-gray-500 mt-1 font-medium">
               Per ticket average
@@ -415,11 +296,12 @@ export default function CompletedOrdersPage() {
               <Filter className="w-4 h-4 text-[#D3232A]" />
               <h2 className="text-sm font-bold text-[#1B2A4A]">Filter Orders</h2>
             </div>
-            {(searchQuery || dateRange !== "ALL" || selectedStaff !== "ALL" || selectedSource !== "ALL" || selectedPaymentMethod !== "ALL") && (
+            {(searchInput || dateRange !== "TODAY" || selectedStaff !== "ALL" || selectedSource !== "ALL" || selectedPaymentMethod !== "ALL") && (
               <button
                 onClick={() => {
+                  setSearchInput("");
                   setSearchQuery("");
-                  setDateRange("ALL");
+                  setDateRange("TODAY");
                   setStartDate("");
                   setEndDate("");
                   setSelectedStaff("ALL");
@@ -440,9 +322,9 @@ export default function CompletedOrdersPage() {
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 type="text"
-                placeholder="Search order ID, table, staff..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search order no., table, staff..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
                 className="w-full pl-9 pr-3 py-2 text-xs font-medium bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:border-[#1B2A4A] transition"
               />
             </div>
@@ -454,11 +336,11 @@ export default function CompletedOrdersPage() {
                 onChange={(e: any) => setDateRange(e.target.value)}
                 className="w-full px-3 py-2 text-xs font-bold bg-gray-50 border border-gray-200 rounded-xl text-gray-700 focus:bg-white focus:outline-none focus:border-[#1B2A4A] transition"
               >
-                <option value="ALL">All Time</option>
                 <option value="TODAY">Today</option>
                 <option value="YESTERDAY">Yesterday</option>
-                <option value="THIS_WEEK">Last 7 Days</option>
-                <option value="THIS_MONTH">Last 30 Days</option>
+                <option value="LAST_7_DAYS">Last 7 Days</option>
+                <option value="LAST_30_DAYS">Last 30 Days</option>
+                <option value="ALL">All Time</option>
                 <option value="CUSTOM">Custom Date Range</option>
               </select>
             </div>
@@ -602,6 +484,7 @@ export default function CompletedOrdersPage() {
                       order.orderNo ||
                       (order as any).orderNumber ||
                       order.id.slice(0, 8);
+                    const paymentLines = getPaymentLines(order);
 
                     return (
                       <tr key={order.id} className="hover:bg-gray-50/60 transition group">
@@ -661,11 +544,11 @@ export default function CompletedOrdersPage() {
                         <td className="py-3.5 px-4">
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold border border-emerald-200 text-[11px]">
                             <Check className="w-3 h-3 text-emerald-600" />
-                            {getPaymentLines(order).length > 1 ? "SPLIT" : order.paymentMethod || "CASH"}
+                            {paymentLines.length > 1 ? "SPLIT" : order.paymentMethod || "CASH"}
                           </span>
-                          {getPaymentLines(order).length > 1 && (
+                          {paymentLines.length > 1 && (
                             <div className="mt-1 space-y-0.5 text-[10px] text-gray-500 font-medium tabular-nums">
-                              {getPaymentLines(order).map((line, idx) => (
+                              {paymentLines.map((line, idx) => (
                                 <div key={idx}>
                                   {line.label} {formatPaise(line.amountPaise)}
                                 </div>
@@ -691,11 +574,16 @@ export default function CompletedOrdersPage() {
                               View
                             </button>
                             <button
-                              onClick={() => setPrintingOrder(order)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-700 text-xs font-bold transition border border-emerald-200 cursor-pointer"
+                              onClick={() => openPrint(order, "BILL")}
+                              disabled={loadingPrintId === order.id}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-700 text-xs font-bold transition border border-emerald-200 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                               title="Print Thermal Bill"
                             >
-                              <Printer className="w-3.5 h-3.5" />
+                              {loadingPrintId === order.id ? (
+                                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Printer className="w-3.5 h-3.5" />
+                              )}
                               Bill
                             </button>
                           </div>
@@ -709,7 +597,7 @@ export default function CompletedOrdersPage() {
           )}
 
           {/* ── Pagination Footer ── */}
-          {!isLoading && filteredCompletedOrders.length > 0 && (
+          {!isLoading && totalOrders > 0 && (
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 border-t border-gray-100 bg-gray-50/50">
               <div className="text-xs text-gray-500 font-medium">
                 Showing{" "}
@@ -718,11 +606,11 @@ export default function CompletedOrdersPage() {
                 </span>{" "}
                 to{" "}
                 <span className="font-bold text-gray-800">
-                  {Math.min(currentPage * pageSize, filteredCompletedOrders.length)}
+                  {Math.min(currentPage * pageSize, totalOrders)}
                 </span>{" "}
                 of{" "}
                 <span className="font-bold text-gray-800">
-                  {filteredCompletedOrders.length}
+                  {totalOrders}
                 </span>{" "}
                 completed orders
               </div>
@@ -906,7 +794,7 @@ export default function CompletedOrdersPage() {
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => {
-                      setPrintingOrder(selectedOrder);
+                      openPrint(selectedOrder, "BILL");
                       setSelectedOrder(null);
                     }}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
@@ -917,7 +805,7 @@ export default function CompletedOrdersPage() {
                   {kitchenCaps.supportsKotPrint && (
                     <button
                       onClick={() => {
-                        setPrintingKOT(selectedOrder);
+                        openPrint(selectedOrder, "KOT");
                         setSelectedOrder(null);
                       }}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1B2A4A] hover:bg-black text-white text-xs font-bold transition shadow-xs cursor-pointer"

@@ -327,9 +327,9 @@ export default function LiveOrdersPage() {
     isFetching,
     refetch,
   } = useGetOrdersQuery(
-    selectedStatusFilter !== "ALL"
-      ? { status: selectedStatusFilter }
-      : { excludeCompleted: true }
+    // One bounded request serves every tab: open orders plus today's cancellations. The tabs filter it
+    // below, so switching tabs needs no request and every tab's badge count is right.
+    { scope: "live" }
   );
 
   // Real-time WebSocket connection for live orders

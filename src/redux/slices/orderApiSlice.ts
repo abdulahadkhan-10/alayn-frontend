@@ -113,6 +113,38 @@ export interface Order {
   };
 }
 
+export type CompletedDatePreset = "TODAY" | "YESTERDAY" | "LAST_7_DAYS" | "LAST_30_DAYS";
+
+export interface CompletedOrdersParams {
+  datePreset?: CompletedDatePreset;
+  startDate?: string;
+  endDate?: string;
+  source?: string;
+  paymentMethod?: string;
+  placedByName?: string;
+  search?: string;
+}
+
+export interface CompletedOrdersPage {
+  orders: Order[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface CompletedOrdersSummary {
+  orderCount: number;
+  revenuePaise: number;
+  averageOrderPaise: number;
+  /** Money taken per method; each part of a split bill counts under its own method */
+  collections: Record<string, { paise: number; bills: number }>;
+  splitBills: number;
+}
+
+/** Drop empty filters so they don't reach the query string (or the cache key) */
+const compactParams = (params: object) =>
+  Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ""));
+
 export const orderApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getOrders: builder.query<
@@ -120,6 +152,11 @@ export const orderApi = baseApi.injectEndpoints({
       {
         status?: string;
         outletId?: string;
+        /**
+         * Bounded sets for live screens: "open" = orders still being worked on;
+         * "live" = those plus orders cancelled since today's business day began (5 AM)
+         */
+        scope?: "open" | "live";
         excludeCompleted?: boolean;
         startDate?: string;
         endDate?: string;
@@ -134,6 +171,38 @@ export const orderApi = baseApi.injectEndpoints({
         params: params || undefined,
       }),
       transformResponse: (response: any) => response?.data ?? response ?? [],
+      providesTags: ["Orders"],
+    }),
+
+    /** One page of completed orders; filters are applied by the server */
+    getCompletedOrders: builder.query<CompletedOrdersPage, CompletedOrdersParams & { page: number; limit: number }>({
+      query: (params) => ({
+        url: "/orders/completed",
+        method: "GET",
+        params: compactParams(params),
+      }),
+      transformResponse: (response: any) => response?.data ?? response,
+      providesTags: ["Orders"],
+    }),
+
+    /** Revenue, ticket count and collections for every completed order matching the filters */
+    getCompletedOrdersSummary: builder.query<CompletedOrdersSummary, CompletedOrdersParams>({
+      query: (params) => ({
+        url: "/orders/completed/summary",
+        method: "GET",
+        params: compactParams(params),
+      }),
+      transformResponse: (response: any) => response?.data ?? response,
+      providesTags: ["Orders"],
+    }),
+
+    /** One order with everything a receipt / KOT needs (outlet details, cashier) */
+    getOrderById: builder.query<Order, string>({
+      query: (id) => ({
+        url: `/orders/${id}`,
+        method: "GET",
+      }),
+      transformResponse: (response: any) => response?.data ?? response,
       providesTags: ["Orders"],
     }),
 
@@ -240,6 +309,9 @@ export const orderApi = baseApi.injectEndpoints({
 
 export const {
   useGetOrdersQuery,
+  useGetCompletedOrdersQuery,
+  useGetCompletedOrdersSummaryQuery,
+  useLazyGetOrderByIdQuery,
   useGetKitchenTicketsQuery,
   useCreateOrderMutation,
   useUpdateOrderStatusMutation,

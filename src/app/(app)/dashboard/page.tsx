@@ -106,7 +106,7 @@ export default function MasterDashboardPage(props?: PageProps) {
   const { data: topSelling = [] } = useGetTopSellingItemsQuery({ outletId, range: dateRange, startDate, endDate });
 
   // Only orders still open: the Right now card counts and lists those, and fetching every past order is slow
-  const { data: realOrders = [] } = useGetOrdersQuery({ outletId, excludeCompleted: true });
+  const { data: realOrders = [] } = useGetOrdersQuery({ outletId, scope: "open" });
 
   const isInitialLoading = loading || isKpiLoading;
   const hasNoOutlets = !isInitialLoading && !isDemo && branches.length === 0;
