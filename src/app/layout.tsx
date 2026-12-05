@@ -155,7 +155,7 @@ export default function RootLayout({
           "name": "Alayn Basic and Alayn Pro, per outlet",
           "url": `${siteUrl}/pricing`,
           "lowPrice": 5999,
-          "highPrice": 19999,
+          "highPrice": 9999,
           "priceCurrency": "INR",
           "offerCount": 2
         },

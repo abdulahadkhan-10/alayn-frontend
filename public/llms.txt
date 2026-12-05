@@ -19,7 +19,7 @@
 - **Operator**: BRAHM Global Holdings (sole proprietorship, Mumbai, India)
 - **Canonical Website**: https://alayn.in/
 - **Primary Contact**: info@alaynai.com
-- **Pricing**: two plans per outlet, + 18% GST: Alayn Basic ₹5,999 a year (yearly only); Alayn Pro ₹2,999 a month or ₹19,999 a year. See https://alayn.in/pricing
+- **Pricing**: two plans per outlet, + 18% GST: Alayn Basic ₹5,999 a year (yearly only); Alayn Pro ₹2,999 a month or ₹9,999 a year. See https://alayn.in/pricing
 - **Content Format**: Send an `Accept: text/markdown` header, or add `.md` to the path (`/index.md` for the homepage), to get Markdown versions of the home, billing-software, features, pricing, about, contact, API and privacy pages. Unknown paths return a Markdown 404.
 
 ## Developer Resources & API Integration

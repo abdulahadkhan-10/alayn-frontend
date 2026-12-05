@@ -3,7 +3,7 @@
  * backend, which decides what is charged.
  *
  * - Basic: ₹5,999 a year, sold by the year only. Everything except shift scheduling and full Ask Alayn AI.
- * - Pro: ₹2,999 a month or ₹19,999 a year. Everything, plus one of Swiggy or Zomato.
+ * - Pro: ₹2,999 a month or ₹9,999 a year. Everything, plus one of Swiggy or Zomato.
  * - Both Swiggy and Zomato on Pro: the second one is ₹499 a month or ₹4,999 a year more.
  */
 export type PlanCode = "ALAYN_BASIC" | "ALAYN_PRO";
@@ -12,7 +12,7 @@ export type Aggregator = "SWIGGY" | "ZOMATO";
 /** `monthly` is null for a plan that is only sold by the year */
 export const PLANS: Record<PlanCode, { code: PlanCode; name: string; monthly: number | null; yearly: number }> = {
   ALAYN_BASIC: { code: "ALAYN_BASIC", name: "Alayn Basic", monthly: null, yearly: 5999 },
-  ALAYN_PRO: { code: "ALAYN_PRO", name: "Alayn Pro", monthly: 2999, yearly: 19999 },
+  ALAYN_PRO: { code: "ALAYN_PRO", name: "Alayn Pro", monthly: 2999, yearly: 9999 },
 };
 
 /** Whether a plan can be bought month by month */

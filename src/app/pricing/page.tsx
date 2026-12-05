@@ -10,7 +10,7 @@ import { SITE_URL, regionAlternates } from "@/lib/site-url";
 
 const siteUrl = SITE_URL;
 const title = "Pricing — Alayn Basic ₹5,999/yr, Alayn Pro ₹2,999/mo | Restaurant Billing & POS | Alayn AI";
-const description = `Alayn AI restaurant POS and billing software, per outlet + ${GST_PERCENT}% GST: Alayn Basic ₹5,999 a year with POS billing, kitchen display, inventory and reports; Alayn Pro ₹2,999 a month or ₹19,999 a year adding staff scheduling, full Ask Alayn AI and Swiggy or Zomato.`;
+const description = `Alayn AI restaurant POS and billing software, per outlet + ${GST_PERCENT}% GST: Alayn Basic ₹5,999 a year with POS billing, kitchen display, inventory and reports; Alayn Pro ₹2,999 a month or ₹9,999 a year adding staff scheduling, full Ask Alayn AI and Swiggy or Zomato.`;
 
 export const metadata: Metadata = {
   title: "Pricing — Alayn Basic ₹5,999/yr, Pro ₹2,999/mo",
