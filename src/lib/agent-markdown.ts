@@ -19,7 +19,7 @@ Alayn AI is an enterprise-grade, multi-tenant restaurant billing software and op
 7. **Ask Alayn AI**: Plain-language questions about sales, stock, staffing and menu performance.
 
 ## Pricing
-Two plans per outlet, + 18% GST: Alayn Basic ₹5,999 a year (yearly only); Alayn Pro ₹2,999 a month or ₹9,999 a year. Details: https://alayn.in/pricing
+Two plans per outlet, + 18% GST: Alayn Basic ₹5,999 a year (yearly only); Alayn Pro ₹1,499 a month or ₹11,999 a year. Details: https://alayn.in/pricing
 
 - Restaurant Billing Software: https://alayn.in/billing-software
 - Full feature list: https://alayn.in/features
@@ -53,7 +53,7 @@ Two plans per outlet, + 18% GST: Alayn Basic ₹5,999 a year (yearly only); Alay
 6. **Multi-Outlet Billing & Ask Alayn AI**: Manage every location from one login and ask plain-language questions about daily billing, top sellers, and margins.
 
 ## Pricing
-Alayn Basic: ₹5,999 per outlet a year, paid yearly only. Alayn Pro: ₹2,999 per outlet per month or ₹9,999 a year. All prices + 18% GST.
+Alayn Basic: ₹5,999 per outlet a year, paid yearly only. Alayn Pro: ₹1,499 per outlet per month or ₹11,999 a year. All prices + 18% GST.
 
 - Pricing details: https://alayn.in/pricing
 - Features: https://alayn.in/features
@@ -114,7 +114,7 @@ Alayn AI is a restaurant billing software and operating system for restaurants, 
   // Keep in step with src/app/pricing/page.tsx and the prices in src/lib/pricing.ts.
   "/pricing": `# Alayn AI Pricing
 
-> Two plans, priced per outlet, + 18% GST. Alayn Basic: ₹5,999 a year (₹7,078.82 with GST), paid yearly only. Alayn Pro: ₹2,999 a month (₹3,538.82 with GST) or ₹9,999 a year (₹11,798.82 with GST). Yearly payments are non-refundable.
+> Two plans, priced per outlet, + 18% GST. Alayn Basic: ₹5,999 a year (₹7,078.82 with GST), paid yearly only. Alayn Pro: ₹1,499 a month (₹1,768.82 with GST) or ₹11,999 a year (₹14,158.82 with GST). Yearly payments are non-refundable.
 
 ## Alayn Basic
 - POS billing on unlimited counters, with table QR menus

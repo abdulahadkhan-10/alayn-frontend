@@ -125,7 +125,7 @@ const FAQS = [
   {
     question: "How much does Alayn AI billing software cost?",
     answer:
-      "Alayn AI has two plans per outlet, + 18% GST. Alayn Basic is ₹5,999 a year (paid yearly only), with POS billing, KDS, FEFO inventory, waste tracking, staff logins and daily Ask Alayn AI questions on sales and menu. Alayn Pro is ₹2,999 a month or ₹9,999 a year and adds shift scheduling, attendance and leave, the full Ask Alayn AI, and Swiggy or Zomato integration (coming soon).",
+      "Alayn AI has two plans per outlet, + 18% GST. Alayn Basic is ₹5,999 a year (paid yearly only), with POS billing, KDS, FEFO inventory, waste tracking, staff logins and daily Ask Alayn AI questions on sales and menu. Alayn Pro is ₹1,499 a month or ₹11,999 a year and adds shift scheduling, attendance and leave, the full Ask Alayn AI, and Swiggy or Zomato integration (coming soon).",
   },
 ];
 
@@ -306,7 +306,7 @@ export default function BillingSoftwarePage() {
             <span className="font-[family-name:var(--font-playfair)] font-bold">Move your billing to Alayn from ₹5,999 a year.</span>
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-[var(--muted-on-dark)]">
-            Alayn Basic at ₹5,999 per outlet a year, or Alayn Pro from ₹2,999 a month, + 18% GST. POS, KDS, inventory and waste on both plans from day one.
+            Alayn Basic at ₹5,999 per outlet a year, or Alayn Pro from ₹1,499 a month, + 18% GST. POS, KDS, inventory and waste on both plans from day one.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
