@@ -26,6 +26,7 @@ import { CancelledOrdersTray, CancelledItemsTray, CANCEL_RETENTION_SECONDS } fro
 import { useBranch } from "@/lib/BranchContext";
 import { useSocket } from "@/lib/useSocket";
 import { playCancelChime, unlockCancelChimeOnFirstInteraction, CANCEL_CHIME_MS } from "@/lib/cancelChime";
+import { appOrderLabel } from "@/lib/appOrder";
 import { speakKitchenAlert, cancellationMessage, isNewCancellation } from "@/lib/kitchenVoice";
 
 // Minutes after which a waiting ticket turns amber, then red
@@ -191,11 +192,11 @@ export default function KitchenDispatchBoardComponent() {
     },
   });
 
-  const handleBumpStatus = async (orderId: string, currentStatus: Order["status"]) => {
+  const handleBumpStatus = async (orderId: string, currentStatus: Order["status"], isAppOrder = false) => {
     let nextStatus: Order["status"] = "PREPARING";
     if (currentStatus === "SENT_TO_KITCHEN" || (currentStatus as string) === "RECEIVED") nextStatus = "PREPARING";
     else if (currentStatus === "PREPARING") nextStatus = "READY";
-    else if (currentStatus === "READY") nextStatus = "SERVED";
+    else if (currentStatus === "READY") nextStatus = isAppOrder ? "DISPATCHED" : "SERVED";
 
     try {
       await updateStatus({ id: orderId, status: nextStatus }).unwrap();
@@ -447,7 +448,11 @@ export default function KitchenDispatchBoardComponent() {
                                 {ticketOrderNo} {maxKotNo > 1 && <span className="text-rose-600 ml-1 inline-block font-black text-xs">(KOT #{maxKotNo})</span>}
                               </span>
                               <span className="text-xs text-gray-600 font-extrabold uppercase tracking-wide mt-1">
-                                TBL: <span className="text-[#1B2A4A] font-black">{ticketTableNo}</span>
+                                {ticket.appOrder ? (
+                                  <span className="text-[#1B2A4A] font-black text-sm">{appOrderLabel(ticket.appOrder)}</span>
+                                ) : (
+                                  <>TBL: <span className="text-[#1B2A4A] font-black">{ticketTableNo}</span></>
+                                )}
                               </span>
                             </div>
                             <div className="flex flex-col items-end gap-1">
@@ -562,12 +567,12 @@ export default function KitchenDispatchBoardComponent() {
                           {/* Bottom Action Bump Button */}
                           <div className="pt-2.5 border-t-2 border-dashed border-gray-200">
                             <button
-                              onClick={() => handleBumpStatus(ticket.id, ticket.status)}
+                              onClick={() => handleBumpStatus(ticket.id, ticket.status, !!ticket.appOrder)}
                               className={`w-full py-2.5 px-4 text-xs font-black flex items-center justify-center gap-2 rounded-xl transition shadow-sm hover:shadow-md cursor-pointer tracking-wider uppercase ${col.buttonColor}`}
                             >
                               {(col.status === "SENT_TO_KITCHEN" || (col.status as string) === "RECEIVED") && "START PREP"}
                               {col.status === "PREPARING" && "MARK READY"}
-                              {col.status === "READY" && "MARK SERVED"}
+                              {col.status === "READY" && (ticket.appOrder ? "GIVEN TO RIDER" : "MARK SERVED")}
                               <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                             </button>
                           </div>

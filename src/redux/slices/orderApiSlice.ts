@@ -1,4 +1,19 @@
 import { baseApi } from "../store/baseApi";
+import type { AppOrderInfo } from "@/lib/appOrder";
+
+/** A Swiggy / Zomato order nobody has accepted or rejected yet */
+export interface WaitingAppOrder {
+  id: string;
+  app: AppOrderInfo["app"];
+  externalOrderId: string;
+  outletName: string;
+  secondsLeft: number;
+  totalPaise: number;
+  cash: boolean;
+  customerName?: string;
+  instructions: string;
+  items: { name: string; quantity: number; options: string[] }[];
+}
 
 export interface OrderItemModifier {
   id?: string;
@@ -98,6 +113,10 @@ export interface Order {
   customerName?: string;
   customerPhone?: string;
   orderItems: OrderItem[];
+  /** Set when the order came from Swiggy / Zomato */
+  appOrder?: AppOrderInfo | null;
+  /** The status was saved, but Swiggy / Zomato could not be told */
+  appWarning?: string;
   createdAt: string;
   updatedAt: string;
   outlet?: {
@@ -282,6 +301,23 @@ export const orderApi = baseApi.injectEndpoints({
       invalidatesTags: ["Orders", "KitchenTickets"],
     }),
 
+    getWaitingAppOrders: builder.query<{ linked: boolean; orders: WaitingAppOrder[] }, string>({
+      query: (outletId) => ({ url: "/aggregators/orders", headers: { "x-outlet-id": outletId } }),
+      transformResponse: (response: any) => response?.data ?? response,
+      providesTags: ["AppOrders"],
+    }),
+
+    // A failed answer also reloads the list: someone else may have answered first
+    acceptAppOrder: builder.mutation<{ accepted: boolean }, { id: string; prepMinutes: number }>({
+      query: ({ id, prepMinutes }) => ({ url: `/aggregators/orders/${id}/accept`, method: "POST", body: { prepMinutes } }),
+      invalidatesTags: ["AppOrders", "Orders", "KitchenTickets"],
+    }),
+
+    rejectAppOrder: builder.mutation<{ rejected: boolean }, { id: string; reasonId: number }>({
+      query: ({ id, reasonId }) => ({ url: `/aggregators/orders/${id}/reject`, method: "POST", body: { reasonId } }),
+      invalidatesTags: ["AppOrders"],
+    }),
+
     setServiceChargeWaiver: builder.mutation<Order, { id: string; waive: boolean; reason?: string }>({
       query: ({ id, waive, reason }) => ({
         url: `/orders/${id}/service-charge`,
@@ -315,6 +351,9 @@ export const {
   useGetKitchenTicketsQuery,
   useCreateOrderMutation,
   useUpdateOrderStatusMutation,
+  useGetWaitingAppOrdersQuery,
+  useAcceptAppOrderMutation,
+  useRejectAppOrderMutation,
   useSetServiceChargeWaiverMutation,
   useCancelOrderItemMutation,
 } = orderApi;

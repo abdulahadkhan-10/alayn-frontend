@@ -1,3 +1,5 @@
+import { appOrderLabel } from "./appOrder";
+
 /**
  * What a kitchen ticket shows, shared by the on-screen preview, the system print (HTML) and the
  * thermal printer (ESC/POS) so the three never drift apart. Kitchen essentials only: no outlet
@@ -37,7 +39,7 @@ export function kotHeader(order: any, items: any[]): KotHeader {
 
   return {
     kotNo: Math.max(...items.map((i) => i.kotNo || 1), 1),
-    location: hasTable ? `TABLE ${rawTable}` : source === "DELIVERY" ? "DELIVERY" : "COUNTER",
+    location: order.appOrder ? appOrderLabel(order.appOrder).toUpperCase() : hasTable ? `TABLE ${rawTable}` : source === "DELIVERY" ? "DELIVERY" : "COUNTER",
     orderNumber: order.orderNumber || order.orderNo || (order.id ? String(order.id).slice(0, 8).toUpperCase() : "-"),
     serverName: order.placedByName || "Staff",
     sentAt: time(latestItemAt || order.createdAt || Date.now()),

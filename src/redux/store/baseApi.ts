@@ -144,6 +144,7 @@ export const baseApi = createApi({
         "ReportSchedule",
         "SupplierCatalog",
         "AppMenu",
+        "AppOrders",
     ],
 
     endpoints: () => ({}),

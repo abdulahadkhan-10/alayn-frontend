@@ -1,6 +1,8 @@
 // Spoken cancellation alerts for the kitchen screen, using the browser's built-in speech
 // (no API, no cost, works offline with the device's installed voices).
 
+import { APP_META, type AppOrderInfo } from "./appOrder";
+
 // Speak slightly slower than normal so it is clear over kitchen noise
 const RATE = 0.92;
 const VOLUME = 1;
@@ -53,6 +55,7 @@ interface KitchenItem {
 }
 interface KitchenOrder {
   id?: string;
+  appOrder?: AppOrderInfo | null;
   tableNo?: number | string | null;
   tableNumber?: number | string | null;
   orderNo?: string | null;
@@ -81,6 +84,8 @@ function orderLabel(order: KitchenOrder | null | undefined): string {
 
 /** "Table 4. Order 0 0 1 2" for dine-in, "Order 0 0 1 2" for counter bills. */
 function whereFrom(order: KitchenOrder | null | undefined): string {
+  // "Zomato order 4 7 2 7": the number on the ticket
+  if (order?.appOrder) return `${APP_META[order.appOrder.app].label} order ${order.appOrder.externalOrderId.slice(-4).split("").join(" ")}`;
   const table = order?.tableNo ?? order?.tableNumber;
   return table ? `Table ${table}. ${orderLabel(order)}` : orderLabel(order);
 }

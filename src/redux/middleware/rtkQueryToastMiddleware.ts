@@ -48,6 +48,8 @@ const mutationSuccessMessages: Record<string, { title: string; message?: string 
   // Orders
   createOrder: { title: "Order Created", message: "New customer order registered." },
   updateOrderStatus: { title: "Order Status Updated", message: "Kitchen order status updated." },
+  acceptAppOrder: { title: "Order Accepted", message: "Sent to the kitchen." },
+  rejectAppOrder: { title: "Order Rejected" },
 
   // Holidays
   createHoliday: { title: "Holiday Added", message: "Outlet holiday calendar updated." },
@@ -90,7 +92,9 @@ export const rtkQueryToastMiddleware: Middleware = () => (next) => (action: any)
     if (isFulfilled(action)) {
       const customMsg = mutationSuccessMessages[endpointName];
       const poRef = endpointName === "createPurchaseOrder" ? formatPONumber(action.payload ?? {}) : null;
-      if (poRef) {
+      if (action.payload?.appWarning) {
+        showToast.warning("Please check the app", action.payload.appWarning);
+      } else if (poRef) {
         showToast.success("Purchase Order Created", `${poRef} issued to supplier.`);
       } else if (customMsg) {
         showToast.success(customMsg.title, customMsg.message);

@@ -39,6 +39,7 @@ import {
   XCircle,
   Package,
   Printer,
+  Bike,
   Receipt,
   Lock,
   AlertCircle,
@@ -144,6 +145,7 @@ const newSettlementKey = () =>
 // ── Status helpers ─────────────────────────────────────────────────────────────
 
 import { useSocket } from "@/lib/useSocket";
+import { APP_META, appOrderLabel, riderText } from "@/lib/appOrder";
 
 type StatusKey =
   | "SENT_TO_KITCHEN"
@@ -777,6 +779,7 @@ export default function LiveOrdersPage() {
           (order as any).orderNumber
             .toLowerCase()
             .includes(searchQuery.toLowerCase())) ||
+        !!order.appOrder?.externalOrderId.includes(searchQuery) ||
         (tableNum !== null && String(tableNum).includes(searchQuery));
       return matchesSearch;
     });
@@ -827,7 +830,16 @@ export default function LiveOrdersPage() {
       activeGradient: "from-[#D3232A] to-[#b91c23]",
       activeDot: "bg-rose-200",
     },
-    // QR and DELIVERY can be added here when enum values are ready
+    {
+      id: "DELIVERY",
+      label: "Delivery",
+      sublabel: "Swiggy and Zomato orders",
+      count: baseLiveOrders.filter((o: Order) => getOrderSource(o) === "DELIVERY").length,
+      icon: Bike,
+      activeGradient: "from-slate-600 to-slate-700",
+      activeDot: "bg-slate-200",
+    },
+    // QR can be added here when enum values are ready
   ];
 
   const statusFilterTabs = [
@@ -836,6 +848,7 @@ export default function LiveOrdersPage() {
     { id: "PREPARING", label: "Preparing" },
     { id: "READY", label: "Ready" },
     { id: "SERVED", label: "Served" },
+    { id: "DISPATCHED", label: "Dispatched" },
     { id: "CANCELLED", label: "Cancelled" },
   ];
 
@@ -1066,7 +1079,11 @@ export default function LiveOrdersPage() {
                         </span>
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">
-                            {isCounter ? "COUNTER ORDER" : `TABLE ${tableNumDisplay}`}
+                            {order.appOrder ? (
+                              <span className={`inline-flex items-center px-2 py-0.5 rounded border normal-case ${APP_META[(order as Order).appOrder!.app].badge}`}>
+                                {appOrderLabel(order.appOrder)}
+                              </span>
+                            ) : isCounter ? "COUNTER ORDER" : `TABLE ${tableNumDisplay}`}
                           </span>
                           {(order.orderSource === "QR" || order.source === "QR" || order.placedByName?.includes("QR")) && (
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-violet-100 text-violet-800 border border-violet-200">
@@ -1092,6 +1109,12 @@ export default function LiveOrdersPage() {
                       </div>
                     </div>
                   </div>
+
+                  {order.appOrder && (order.appOrder.otp || order.appOrder.rider) && (
+                    <p className="px-4 pt-3 text-xs font-semibold text-slate-700">
+                      {[riderText(order.appOrder.rider), order.appOrder.otp && `OTP ${order.appOrder.otp}`].filter(Boolean).join(" · ")}
+                    </p>
+                  )}
 
                   {/* Items Bento Space */}
                   <div className="p-4 flex-1 flex flex-col gap-2">
@@ -1182,12 +1205,23 @@ export default function LiveOrdersPage() {
                           Mark Ready
                         </button>
                       )}
-                      {order.status === "READY" && (
+                      {order.appOrder && order.status === "READY" && (
+                        <button onClick={() => handleStatusChange(order.id, "DISPATCHED")} disabled={isUpdating} className="flex-1 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold rounded-xl transition-colors text-center shadow-xs">
+                          Given to Rider
+                        </button>
+                      )}
+                      {/* Already billed by the app, so there is nothing to settle */}
+                      {order.appOrder && (order.status === "DISPATCHED" || order.status === "SERVED") && (
+                        <button onClick={() => handleStatusChange(order.id, "COMPLETED")} disabled={isUpdating} className="flex-1 px-3 py-2 bg-[#1B2A4A] hover:bg-black text-white text-[11px] font-bold rounded-xl transition-colors text-center shadow-xs">
+                          {order.balanceDue > 0 ? "Cash Received" : "Complete"}
+                        </button>
+                      )}
+                      {!order.appOrder && order.status === "READY" && (
                         <button onClick={() => handleStatusChange(order.id, "SERVED")} disabled={isUpdating} className="flex-1 px-3 py-2 bg-purple-500 hover:bg-purple-600 text-white text-[11px] font-bold rounded-xl transition-colors text-center shadow-xs">
                           Mark Served
                         </button>
                       )}
-                      {order.status === "SERVED" && (
+                      {!order.appOrder && order.status === "SERVED" && (
                         <button
                           onClick={() => {
                             setCustomerName(order.customerName || "");
@@ -1260,7 +1294,9 @@ export default function LiveOrdersPage() {
                       {selectedOrder.tableNo ||
                         (selectedOrder as any).tableNumber
                         ? `Table ${selectedOrder.tableNo || (selectedOrder as any).tableNumber}`
-                        : "Counter Direct"}{" "}
+                        : selectedOrder.appOrder
+                          ? `${APP_META[selectedOrder.appOrder.app].label} ${selectedOrder.appOrder.externalOrderId}`
+                          : "Counter Direct"}{" "}
                       ·{" "}
                       {new Date(selectedOrder.createdAt).toLocaleTimeString(
                         [],
@@ -1299,6 +1335,31 @@ export default function LiveOrdersPage() {
                     {getStatusMeta(selectedOrder.status).label}
                   </span>
                 </div>
+
+                {selectedOrder.appOrder && (
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm text-slate-800">
+                    <dt className="text-slate-600">Customer</dt>
+                    <dd className="font-semibold">{[selectedOrder.customerName, selectedOrder.customerPhone].filter(Boolean).join(" · ") || "Not shared"}</dd>
+                    <dt className="text-slate-600">Rider</dt>
+                    <dd className="font-semibold">
+                      {selectedOrder.appOrder.selfDelivery
+                        ? "Your own delivery"
+                        : [riderText(selectedOrder.appOrder.rider) ?? "Not assigned yet", selectedOrder.appOrder.rider?.phone].filter(Boolean).join(" · ")}
+                    </dd>
+                    {selectedOrder.appOrder.otp && (
+                      <>
+                        <dt className="text-slate-600">OTP</dt>
+                        <dd className="font-semibold tabular-nums">{selectedOrder.appOrder.otp}</dd>
+                      </>
+                    )}
+                    {selectedOrder.appOrder.rider?.return?.otp && (
+                      <>
+                        <dt className="text-slate-600">Return OTP</dt>
+                        <dd className="font-semibold tabular-nums">{selectedOrder.appOrder.rider.return.otp}</dd>
+                      </>
+                    )}
+                  </dl>
+                )}
 
                 {/* Items */}
                 <div>
@@ -1394,6 +1455,7 @@ export default function LiveOrdersPage() {
                                 </span>
                                 {selectedOrder.status !== "COMPLETED" &&
                                   selectedOrder.status !== "CANCELLED" &&
+                                  !selectedOrder.appOrder &&
                                   canRemoveBillItems && (
                                     <button
                                       type="button"
@@ -1510,7 +1572,7 @@ export default function LiveOrdersPage() {
                   return (
                     <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 text-xs">
                       <div className="flex justify-between text-slate-600 font-medium">
-                        <span>Actual Amount (Subtotal)</span>
+                        <span>{selectedOrder.appOrder ? "Items and packaging" : "Actual Amount (Subtotal)"}</span>
                         <span className="font-semibold text-slate-800">
                           ₹{subtotalVal.toFixed(2)}
                         </span>
@@ -1564,6 +1626,13 @@ export default function LiveOrdersPage() {
                           <span className="font-semibold text-slate-800">
                             ₹{sgstVal.toFixed(2)}
                           </span>
+                        </div>
+                      )}
+
+                      {selectedOrder.appOrder && selectedOrder.taxAmount > 0 && (
+                        <div className="flex justify-between text-slate-600 font-medium">
+                          <span>GST (paid by {APP_META[selectedOrder.appOrder.app].label})</span>
+                          <span className="font-semibold text-slate-800">₹{selectedOrder.taxAmount.toFixed(2)}</span>
                         </div>
                       )}
 
@@ -1641,7 +1710,11 @@ export default function LiveOrdersPage() {
                 {selectedOrder.status !== "COMPLETED" &&
                   selectedOrder.status !== "CANCELLED" && (
                     <>
-                      {isManagerOrOwner ? (
+                      {selectedOrder.appOrder ? (
+                        <p className="flex-1 text-xs text-slate-600 self-center">
+                          To cancel or change this order, use the {APP_META[selectedOrder.appOrder.app].label} partner app.
+                        </p>
+                      ) : isManagerOrOwner ? (
                         <button
                           onClick={() => {
                             setCancellingOrder(selectedOrder);
@@ -1671,7 +1744,7 @@ export default function LiveOrdersPage() {
                           Print KOT
                         </button>
                       )}
-                      <button
+                      {!selectedOrder.appOrder && <button
                         onClick={() => {
                           setCustomerName(selectedOrder.customerName || "");
                           setCustomerPhone(selectedOrder.customerPhone || "");
@@ -1682,7 +1755,7 @@ export default function LiveOrdersPage() {
                       >
                         <Printer className="w-4 h-4 text-emerald-200" />
                         Settle & Print Bill
-                      </button>
+                      </button>}
                     </>
                   )}
                 <button

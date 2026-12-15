@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Ban, Check, MinusCircle, type LucideIcon } from "lucide-react";
+import { appOrderLabel, type AppOrderInfo } from "@/lib/appOrder";
 
 // Cancel alerts stay on the kitchen screen for 3 minutes
 export const CANCEL_RETENTION_SECONDS = 180;
@@ -39,6 +40,7 @@ interface KitchenItem {
 }
 interface KitchenTicket {
   id: string;
+  appOrder?: AppOrderInfo | null;
   orderNo?: string | null;
   orderNumber?: string | null;
   tableNo?: number | string | null;
@@ -99,7 +101,7 @@ function TicketHeading({ ticket, kotNo }: { ticket: KitchenTicket; kotNo?: numbe
   const table = ticket.tableNo || ticket.tableNumber;
   return (
     <div className="min-w-0">
-      <p className="text-lg font-bold text-[#1B2A4A] leading-tight truncate">{table ? `Table ${table}` : "Counter"}</p>
+      <p className="text-lg font-bold text-[#1B2A4A] leading-tight truncate">{ticket.appOrder ? appOrderLabel(ticket.appOrder) : table ? `Table ${table}` : "Counter"}</p>
       <p className="text-xs text-gray-500 mt-0.5 tabular-nums" title={String(ticket.orderNo || ticket.orderNumber || "")}>
         Order {shortOrderNo(ticket)}
         {kotNo && kotNo > 1 ? ` · KOT ${kotNo}` : ""}
