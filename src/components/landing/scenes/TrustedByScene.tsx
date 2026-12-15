@@ -4,18 +4,48 @@ import React from "react";
 import Image from "next/image";
 import { FieldScene } from "../motion/GlobalField";
 import { Assemble } from "../motion/primitives";
-import { motion } from "framer-motion";
 
-const CLIENTS = [
+type Client = { name: string; logo: string; subtitle: string; tight?: boolean };
+
+// The first FEATURED are always shown; the rest open from the "See all" button. Put the best known first.
+const FEATURED = 8;
+
+// tight: the artwork fills its file edge to edge, so it needs a little room to look as big as the others
+const CLIENTS: Client[] = [
   { name: "Al Baik", logo: "/albaik.webp", subtitle: "QSR Chain" },
   { name: "Mezbaan", logo: "/mezbaan.webp", subtitle: "Fine Dining" },
   { name: "Origami Café", logo: "/origami.webp", subtitle: "Japanese Dining" },
   { name: "The Meatt Boys", logo: "/meatboys.jpeg", subtitle: "Burgers & Grills" },
   { name: "MúrAbba", logo: "/murabba.jpeg", subtitle: "Luxury Café" },
-  { name: "Abb's Corner", logo: "/abbcorner.png", subtitle: "Burgers & Fries" },
+  { name: "Abb's Corner", logo: "/abbcorner.png", subtitle: "Burgers & Fries", tight: true },
   { name: "Gully Bites", logo: "/gullybites.webp", subtitle: "Smash Burgers & Wraps" },
-  { name: "Bowl Bite's", logo: "/bowlbites.png", subtitle: "Desserts & Shakes" },
+  { name: "Bowl Bite's", logo: "/bowlbites.png", subtitle: "Desserts & Shakes", tight: true },
 ];
+
+function ClientCards({ clients }: { clients: Client[] }) {
+  return (
+    <ul className="flex flex-wrap justify-center gap-3 sm:gap-5">
+      {clients.map((client) => (
+        <li
+          key={client.name}
+          className="flex w-[calc(50%-6px)] flex-col items-center rounded-2xl border border-slate-200/70 bg-white px-3 py-5 text-center sm:w-[calc(50%-10px)] sm:px-5 sm:py-6 md:w-[calc(25%-15px)]"
+        >
+          <div className="relative h-24 w-full max-w-40 sm:h-28">
+            <Image
+              src={client.logo}
+              alt={`${client.name} logo`}
+              fill
+              sizes="160px"
+              className={`object-contain ${client.tight ? "p-1.5" : ""}`}
+            />
+          </div>
+          <h3 className="mt-4 text-sm font-bold text-[var(--espresso)] sm:text-base">{client.name}</h3>
+          <p className="mt-0.5 text-xs text-slate-600 sm:text-sm">{client.subtitle}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export default function TrustedByScene() {
   return (
@@ -60,7 +90,7 @@ export default function TrustedByScene() {
               letterSpacing: "-0.02em",
             }}
           >
-            Restaurants already running{" "}
+            {CLIENTS.length >= 50 ? `${Math.floor(CLIENTS.length / 10) * 10}+ restaurants` : "Restaurants"} already running{" "}
             <br />
             <em style={{ fontStyle: "italic", color: "var(--amber)", fontWeight: 400 }}>
               on Alayn.
@@ -68,36 +98,21 @@ export default function TrustedByScene() {
           </h2>
         </Assemble>
 
-        <Assemble delay={0.2} as="div" className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 items-stretch justify-center">
-          {CLIENTS.map((client, idx) => (
-            <motion.div 
-              key={`client-${idx}`} 
-              whileHover={{ y: -4, transition: { duration: 0.2, ease: "easeOut" } }}
-              // A lone card on the last row sits in the middle instead of the first column
-              className={`relative w-full max-w-[320px] mx-auto group ${
-                idx === CLIENTS.length - 1 && CLIENTS.length % 2 === 1 ? "sm:col-span-2 lg:col-span-1" : ""
-              } ${idx === CLIENTS.length - 1 && CLIENTS.length % 3 === 1 ? "lg:col-start-2" : ""}`}
-            >
-              {/* Double bezel container effect */}
-              <div className="absolute inset-0 bg-gradient-to-b from-white to-slate-50 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-200/60" />
-              <div className="absolute inset-[1px] rounded-[15px] border border-white" />
-              
-              <div className="relative px-4 py-6 sm:px-5 sm:py-8 h-full flex flex-col items-center justify-center text-center">
-                <h3 className="text-xs sm:text-sm font-semibold text-slate-700 tracking-tight block mb-2">{client.name} — {client.subtitle}</h3>
-                
-                <div className="relative w-36 h-28 sm:w-44 sm:h-32 transition-transform duration-500 ease-out group-hover:scale-105">
-                  <Image
-                    src={client.logo}
-                    alt={`${client.name} logo`}
-                    fill
-                    sizes="(max-width: 640px) 160px, (max-width: 1024px) 192px, 208px"
-                    style={{ objectFit: "contain" }}
-                  />
-                </div>
-              </div>
-            </motion.div>
-          ))}
+        <Assemble delay={0.2} as="div" className="mx-auto w-full max-w-5xl">
+          <ClientCards clients={CLIENTS.slice(0, FEATURED)} />
         </Assemble>
+
+        {CLIENTS.length > FEATURED && (
+          <details className="group mx-auto mt-8 w-full max-w-5xl">
+            <summary className="mx-auto flex min-h-11 w-fit cursor-pointer list-none items-center rounded-full border border-slate-300 bg-white px-6 text-sm font-semibold text-[var(--espresso)] transition-colors hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--amber)] [&::-webkit-details-marker]:hidden">
+              <span className="group-open:hidden">See all {CLIENTS.length} restaurants</span>
+              <span className="hidden group-open:inline">Show fewer</span>
+            </summary>
+            <div className="mt-8">
+              <ClientCards clients={CLIENTS.slice(FEATURED)} />
+            </div>
+          </details>
+        )}
       </div>
     </FieldScene>
   );
