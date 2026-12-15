@@ -726,7 +726,8 @@ export default function LiveOrdersPage() {
             ? Number((order as any).tableNumber)
             : null;
 
-      if (isStaffRole) {
+      // Swiggy / Zomato orders have no table: whoever is at the counter hands them over
+      if (isStaffRole && !order.appOrder) {
         if (tableNum === null) return false;
         if (!assignedTableNumbers.includes(tableNum)) return false;
       }
@@ -860,7 +861,7 @@ export default function LiveOrdersPage() {
         {/* ── Page Header ── */}
         <PageHeader
           title="Live Orders"
-          subtitle={isStaffRole ? "Your assigned table orders" : "Real-time order tracking across all channels"}
+          subtitle={isStaffRole ? "Your table orders, and Swiggy and Zomato orders" : "Real-time order tracking across all channels"}
           actions={
           <>
             <Link
