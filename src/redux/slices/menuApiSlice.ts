@@ -31,6 +31,8 @@ export interface MenuItem {
   name: string;
   description?: string;
   price: number;
+  /** Swiggy / Zomato price; null = same as price */
+  appPrice?: number | null;
   imageUrl?: string;
   isVeg?: boolean;
   dietaryType?: "VEG" | "NON_VEG" | "VEGAN";
@@ -47,6 +49,13 @@ export interface MenuItem {
   };
   createdAt?: string;
   updatedAt?: string;
+}
+
+export type DeliveryApp = "SWIGGY" | "ZOMATO";
+
+export interface AppMenuStatus {
+  linked: boolean;
+  apps: { app: DeliveryApp; lastPush: { requestId: string | null; at: string } | null }[];
 }
 
 export interface MenuCategory {
@@ -129,7 +138,7 @@ export const menuApi = baseApi.injectEndpoints({
       invalidatesTags: ["MenuItems"],
     }),
 
-    toggleMenuItemStatus: builder.mutation<MenuItem, { id: string; isAvailable: boolean; outletId?: string }>({
+    toggleMenuItemStatus: builder.mutation<MenuItem & { warning?: string | null }, { id: string; isAvailable: boolean; outletId?: string }>({
       query: ({ id, isAvailable, outletId }) => ({
         url: `/menu/items/${id}/status`,
         method: "PATCH",
@@ -192,6 +201,38 @@ export const menuApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data ?? response,
       invalidatesTags: ["ModifierGroups", "MenuItems"],
     }),
+
+    // ── Swiggy & Zomato ──
+    getAppMenuStatus: builder.query<AppMenuStatus, string>({
+      query: (outletId) => ({ url: "/aggregators", headers: { "x-outlet-id": outletId } }),
+      transformResponse: (response: any) => response?.data ?? response,
+      providesTags: ["AppMenu"],
+    }),
+
+    pushAppMenu: builder.mutation<{ sent: boolean; problems: string[] }, { outletId: string; app: DeliveryApp }>({
+      query: ({ outletId, app }) => ({
+        url: `/aggregators/${app}/menu`,
+        method: "POST",
+        headers: { "x-outlet-id": outletId },
+      }),
+      transformResponse: (response: any) => response?.data ?? response,
+      invalidatesTags: ["AppMenu"],
+    }),
+
+    getAppMenuResult: builder.query<{ details: unknown }, { outletId: string; app: DeliveryApp }>({
+      query: ({ outletId, app }) => ({ url: `/aggregators/${app}/menu`, headers: { "x-outlet-id": outletId } }),
+      transformResponse: (response: any) => response?.data ?? response,
+    }),
+
+    setAppStoreOpen: builder.mutation<{ open: boolean }, { outletId: string; app: DeliveryApp; open: boolean }>({
+      query: ({ outletId, app, open }) => ({
+        url: `/aggregators/${app}/store`,
+        method: "POST",
+        body: { open },
+        headers: { "x-outlet-id": outletId },
+      }),
+      transformResponse: (response: any) => response?.data ?? response,
+    }),
   }),
 });
 
@@ -210,5 +251,9 @@ export const {
   useCreateModifierGroupMutation,
   useUpdateModifierGroupMutation,
   useDeleteModifierGroupMutation,
+  useGetAppMenuStatusQuery,
+  usePushAppMenuMutation,
+  useLazyGetAppMenuResultQuery,
+  useSetAppStoreOpenMutation,
 } = menuApi;
 

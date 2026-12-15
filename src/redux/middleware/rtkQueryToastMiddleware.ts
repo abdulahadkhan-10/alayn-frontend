@@ -80,7 +80,8 @@ export const rtkQueryToastMiddleware: Middleware = () => (next) => (action: any)
   const endpointName = action?.meta?.arg?.endpointName;
 
   // Ignore internal/silent background mutations to avoid spamming the user
-  const silentEndpoints = ["refreshToken", "markAsRead", "markAllAsRead", "deleteNotification"];
+  // (the Swiggy & Zomato screen shows its own result: a menu with problems is a "success" that sent nothing)
+  const silentEndpoints = ["refreshToken", "markAsRead", "markAllAsRead", "deleteNotification", "pushAppMenu", "setAppStoreOpen"];
   if (silentEndpoints.includes(endpointName)) {
     return next(action);
   }

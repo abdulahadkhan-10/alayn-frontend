@@ -13,9 +13,11 @@ import {
   useDeleteCategoryMutation,
   useDeleteMenuItemMutation,
   useGetModifierGroupsQuery,
+  useGetAppMenuStatusQuery,
   MenuItem,
 } from "@/redux/slices/menuApiSlice";
 import ModifierGroupManager from "./ModifierGroupManager";
+import AppMenuPanel from "./AppMenuPanel";
 import {
   Plus,
   Search,
@@ -135,13 +137,19 @@ export default function MenuManagementComponent() {
   const [isEditItemOpen, setIsEditItemOpen] = useState(false);
 
   // Tab navigation state
-  const [activeTab, setActiveTab] = useState<"ITEMS" | "MODIFIERS">("ITEMS");
+  const [activeTab, setActiveTab] = useState<"ITEMS" | "MODIFIERS" | "APPS">("ITEMS");
+
+  // Swiggy / Zomato: the price field shows when any outlet's plan includes an app, the tab once this outlet is linked
+  const sellsOnApps = branches.some((b) => (b.subscription?.aggregators?.length ?? 0) > 0);
+  const { currentData: appMenu } = useGetAppMenuStatusQuery(currentOutletId ?? "", { skip: !currentOutletId || !sellsOnApps });
+  const showAppsTab = !!currentOutletId && !!appMenu?.linked && appMenu.apps.length > 0;
 
   // Form states
   const [newItem, setNewItem] = useState({
     name: "",
     description: "",
     price: "",
+    appPrice: "",
     categoryId: "",
     imageUrl: "",
     isVeg: true,
@@ -155,6 +163,7 @@ export default function MenuManagementComponent() {
     name: "",
     description: "",
     price: "",
+    appPrice: "",
     categoryId: "",
     imageUrl: "",
     isVeg: true,
@@ -622,6 +631,7 @@ export default function MenuManagementComponent() {
       name: "",
       description: "",
       price: "",
+      appPrice: "",
       categoryId: selectedCategory !== "ALL" ? selectedCategory : "",
       imageUrl: "",
       isVeg: true,
@@ -672,6 +682,7 @@ export default function MenuManagementComponent() {
           name: newItem.name,
           description: newItem.description,
           price: parseFloat(newItem.price),
+          appPrice: newItem.appPrice ? parseFloat(newItem.appPrice) : null,
           categoryId: catId,
           imageUrl: newItem.imageUrl,
           isVeg: newItem.dietaryType !== "NON_VEG",
@@ -682,7 +693,7 @@ export default function MenuManagementComponent() {
         }).unwrap();
       }
 
-      setNewItem({ name: "", description: "", price: "", categoryId: "", imageUrl: "", isVeg: true, dietaryType: "VEG", outletIds: [], modifierGroupIds: [] });
+      setNewItem({ name: "", description: "", price: "", appPrice: "", categoryId: "", imageUrl: "", isVeg: true, dietaryType: "VEG", outletIds: [], modifierGroupIds: [] });
       setIsAddItemOpen(false);
       setPendingConfirmAction(null);
     } catch (err) {
@@ -712,11 +723,12 @@ export default function MenuManagementComponent() {
 
   const handleExecuteToggle = async (item: MenuItem, isAvailable: boolean) => {
     try {
-      await toggleStatus({
+      const { warning } = await toggleStatus({
         id: item.id,
         isAvailable,
         outletId: currentOutletId || undefined,
       }).unwrap();
+      if (warning) alert(warning);
     } catch (err) {
       console.error("Failed to toggle availability:", err);
     }
@@ -725,18 +737,21 @@ export default function MenuManagementComponent() {
   const handleConfirmAllOutletsToggle = async () => {
     if (!pendingStatusToggle) return;
     const { targetStatus, relatedItems } = pendingStatusToggle;
+    let appWarning: string | null | undefined;
     try {
       for (const relItem of relatedItems) {
-        await toggleStatus({
+        const { warning } = await toggleStatus({
           id: relItem.id,
           isAvailable: targetStatus,
           outletId: relItem.outletId || currentOutletId || undefined,
         }).unwrap();
+        appWarning = appWarning || warning;
       }
     } catch (err) {
       console.error("Failed to toggle status across outlets:", err);
     } finally {
       setPendingStatusToggle(null);
+      if (appWarning) alert(appWarning);
     }
   };
 
@@ -786,6 +801,7 @@ export default function MenuManagementComponent() {
       name: item.name,
       description: item.description || "",
       price: item.price !== undefined ? item.price.toString() : "",
+      appPrice: item.appPrice ? item.appPrice.toString() : "",
       categoryId: finalCategoryId,
       imageUrl: item.imageUrl || "",
       isVeg: itemDietaryType !== "NON_VEG",
@@ -857,6 +873,7 @@ export default function MenuManagementComponent() {
             name: editItem.name,
             description: editItem.description,
             price: parseFloat(editItem.price),
+            appPrice: editItem.appPrice ? parseFloat(editItem.appPrice) : null,
             categoryId: targetCatId,
             imageUrl: editItem.imageUrl,
             isVeg: editItem.dietaryType !== "NON_VEG",
@@ -914,7 +931,7 @@ export default function MenuManagementComponent() {
         />
 
         {/* Primary View Tab Switcher: Menu Items vs Add-ons & Variations */}
-        <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
           <button
             type="button"
             onClick={() => setActiveTab("ITEMS")}
@@ -956,9 +973,26 @@ export default function MenuManagementComponent() {
               </span>
             )}
           </button>
+
+          {showAppsTab && (
+            <button
+              type="button"
+              onClick={() => setActiveTab("APPS")}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs transition cursor-pointer ${
+                activeTab === "APPS"
+                  ? "bg-[#1B2A4A] text-white shadow-sm"
+                  : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+              }`}
+            >
+              <Store className="w-4 h-4" />
+              <span>Swiggy & Zomato</span>
+            </button>
+          )}
         </div>
 
-        {activeTab === "MODIFIERS" ? (
+        {activeTab === "APPS" && showAppsTab ? (
+          <AppMenuPanel outletId={currentOutletId} status={appMenu} />
+        ) : activeTab === "MODIFIERS" ? (
           <ModifierGroupManager />
         ) : (
           <>
@@ -1651,6 +1685,24 @@ export default function MenuManagementComponent() {
                   </div>
                 </div>
 
+                {sellsOnApps && (
+                  <div>
+                    <label htmlFor="newItem-app-price" className="block text-xs font-semibold text-slate-700 mb-1">Swiggy / Zomato price (₹, optional)</label>
+                    <input
+                      id="newItem-app-price"
+                      type="number"
+                      step="0.01"
+                      min="1"
+                      max="5000"
+                      placeholder="Same as the price above"
+                      value={newItem.appPrice}
+                      onChange={(e) => setNewItem({ ...newItem, appPrice: e.target.value })}
+                      className="input"
+                    />
+                    <p className="text-xs text-slate-500 mt-1">Items with sizes use the price of each size instead.</p>
+                  </div>
+                )}
+
                 {/* Upload Item Photo */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Item Photo (Optional)</label>
@@ -1943,6 +1995,24 @@ export default function MenuManagementComponent() {
                     </select>
                   </div>
                 </div>
+
+                {sellsOnApps && (
+                  <div>
+                    <label htmlFor="editItem-app-price" className="block text-xs font-semibold text-slate-700 mb-1">Swiggy / Zomato price (₹, optional)</label>
+                    <input
+                      id="editItem-app-price"
+                      type="number"
+                      step="0.01"
+                      min="1"
+                      max="5000"
+                      placeholder="Same as the price above"
+                      value={editItem.appPrice}
+                      onChange={(e) => setEditItem({ ...editItem, appPrice: e.target.value })}
+                      className="input"
+                    />
+                    <p className="text-xs text-slate-500 mt-1">Items with sizes use the price of each size instead.</p>
+                  </div>
+                )}
 
                 {/* Upload Item Photo */}
                 <div>
