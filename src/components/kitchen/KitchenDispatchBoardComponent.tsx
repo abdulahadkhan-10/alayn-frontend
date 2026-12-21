@@ -26,7 +26,7 @@ import { CancelledOrdersTray, CancelledItemsTray, CANCEL_RETENTION_SECONDS } fro
 import { useBranch } from "@/lib/BranchContext";
 import { useSocket } from "@/lib/useSocket";
 import { playCancelChime, unlockCancelChimeOnFirstInteraction, CANCEL_CHIME_MS } from "@/lib/cancelChime";
-import { appOrderLabel } from "@/lib/appOrder";
+import { appOrderLabel, riderText } from "@/lib/appOrder";
 import { speakKitchenAlert, cancellationMessage, isNewCancellation } from "@/lib/kitchenVoice";
 
 // Minutes after which a waiting ticket turns amber, then red
@@ -454,6 +454,9 @@ export default function KitchenDispatchBoardComponent() {
                                   <>TBL: <span className="text-[#1B2A4A] font-black">{ticketTableNo}</span></>
                                 )}
                               </span>
+                              {ticket.appOrder?.rider && (
+                                <span className="text-sm font-bold text-emerald-800 mt-1">{riderText(ticket.appOrder.rider)}</span>
+                              )}
                             </div>
                             <div className="flex flex-col items-end gap-1">
                               <div className="flex items-center gap-1.5">

@@ -16,6 +16,7 @@ import { useAppSelector } from "@/redux/store/hooks";
 import { useBranch } from "@/lib/BranchContext";
 import { useGetEmployeesQuery } from "@/redux/slices/employeeApiSlice";
 import { showToast } from "@/lib/toast";
+import { appOrderLabel } from "@/lib/appOrder";
 import {
   CheckCircle2,
   Search,
@@ -510,7 +511,7 @@ export default function CompletedOrdersPage() {
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold border border-indigo-100 text-[11px]">
-                              <CreditCard className="w-3 h-3" /> Counter Direct
+                              <CreditCard className="w-3 h-3" /> {order.appOrder ? appOrderLabel(order.appOrder) : "Counter Direct"}
                             </span>
                           )}
                         </td>
@@ -691,7 +692,7 @@ export default function CompletedOrdersPage() {
                   <div>
                     <span className="text-gray-400 font-medium block">Source</span>
                     <span className="font-bold text-gray-800">
-                      {selectedOrder.tableNo ? `Table ${selectedOrder.tableNo}` : "Counter Direct"}
+                      {selectedOrder.appOrder ? appOrderLabel(selectedOrder.appOrder) : selectedOrder.tableNo ? `Table ${selectedOrder.tableNo}` : "Counter Direct"}
                     </span>
                   </div>
                   <div>
@@ -712,6 +713,16 @@ export default function CompletedOrdersPage() {
                       COMPLETED
                     </span>
                   </div>
+                  {selectedOrder.appOrder && (
+                    <div className="col-span-2">
+                      <span className="text-gray-600 font-medium block">Rider</span>
+                      <span className="font-bold text-gray-800">
+                        {selectedOrder.appOrder.selfDelivery
+                          ? "Your own delivery"
+                          : [selectedOrder.appOrder.rider?.name, selectedOrder.appOrder.rider?.phone].filter(Boolean).join(" · ") || "No rider details"}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Item list */}
