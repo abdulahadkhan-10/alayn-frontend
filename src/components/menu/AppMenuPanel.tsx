@@ -7,7 +7,7 @@ import {
   AppMenuStatus,
   DeliveryApp,
   useGetAppStoreOpenQuery,
-  useLazyGetAppMenuResultQuery,
+  useGetAppMenuResultQuery,
   usePushAppMenuMutation,
   useSetAppStoreOpenMutation,
 } from "@/redux/slices/menuApiSlice";
@@ -44,7 +44,16 @@ function AppCard({ outletId, app, lastPush }: { outletId: string } & AppMenuStat
   const [problems, setProblems] = useState<string[]>([]);
   const [pushMenu, { isLoading: isSending }] = usePushAppMenuMutation();
   const [setStoreOpen, { isLoading: isSwitching }] = useSetAppStoreOpenMutation();
-  const [getResult, result] = useLazyGetAppMenuResultQuery();
+  const [justSent, setJustSent] = useState(false);
+  const [isAnswered, setIsAnswered] = useState(false);
+  const result = useGetAppMenuResultQuery(
+    { outletId, app, sentAt: lastPush?.at },
+    // The app needs a few seconds to read a new menu, so keep asking until it answers
+    { skip: !lastPush, refetchOnMountOrArgChange: true, pollingInterval: justSent && !isAnswered ? 10_000 : 0 },
+  );
+  const answer = result.currentData;
+  const answered = !!answer && answer.state !== "UNKNOWN";
+  if (answered !== isAnswered) setIsAnswered(answered);
   const store = useGetAppStoreOpenQuery({ outletId, app }, { refetchOnMountOrArgChange: true });
   // Unknown while checking, or when the app can't be asked: then both buttons are offered
   const isOpen = store.isFetching || store.isError ? null : store.data?.open ?? null;
@@ -57,7 +66,7 @@ function AppCard({ outletId, app, lastPush }: { outletId: string } & AppMenuStat
       if (action === "SEND_MENU") {
         const { sent, problems: found } = await pushMenu({ outletId, app }).unwrap();
         setProblems(found);
-        if (sent) setMessage({ ok: true, text: `Menu sent. ${name} can take a while to show it.` });
+        if (sent) setJustSent(true);
       } else {
         const open = action === "START_ORDERS";
         await setStoreOpen({ outletId, app, open }).unwrap();
@@ -132,23 +141,30 @@ function AppCard({ outletId, app, lastPush }: { outletId: string } & AppMenuStat
       </div>
 
       {lastPush && (
-        <div className="space-y-2">
-          <button
-            type="button"
-            disabled={result.isFetching}
-            onClick={() => getResult({ outletId, app })}
-            className="text-xs font-bold text-[#1B2A4A] underline underline-offset-2 disabled:opacity-60 cursor-pointer"
-          >
-            {result.isFetching ? "Checking…" : `Check if ${name} accepted it`}
-          </button>
-          {!result.isFetching && result.isError && (
-            <p className="text-xs font-semibold text-rose-700">{errorMessage(result.error)}</p>
-          )}
-          {/* shortcut: shows the app's raw reply, until a test outlet shows what it looks like */}
-          {!result.isFetching && result.isSuccess && (
-            <pre className="text-xs bg-slate-50 border border-slate-200 rounded-xl p-3 whitespace-pre-wrap break-words max-h-64 overflow-y-auto">
-              {JSON.stringify(result.data.details, null, 2)}
-            </pre>
+        <div role="status" className="text-sm">
+          {answer?.state === "ACCEPTED" ? (
+            <p className="font-bold text-emerald-700">{name} accepted your menu. It can take a while to show in the app.</p>
+          ) : answer?.state === "REFUSED" ? (
+            <div className="bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-rose-900">
+              <p className="font-bold">{name} refused this menu, so customers still see the old one. Its reasons:</p>
+              <ul className="list-disc pl-4 mt-1.5 space-y-1">
+                {answer.reasons.map((reason) => (
+                  <li key={reason}>{reason}</li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="text-slate-600">
+              {justSent || result.isFetching ? `Menu sent. Waiting for ${name} to answer…` : `${name} has not said if it accepted this menu.`}{" "}
+              <button
+                type="button"
+                disabled={result.isFetching}
+                onClick={() => result.refetch()}
+                className="font-bold text-[#1B2A4A] underline underline-offset-2 disabled:opacity-60 cursor-pointer"
+              >
+                Check again
+              </button>
+            </p>
           )}
         </div>
       )}

@@ -58,6 +58,11 @@ export interface AppMenuStatus {
   apps: { app: DeliveryApp; lastPush: { requestId: string | null; at: string } | null }[];
 }
 
+export interface AppMenuResult {
+  state: "ACCEPTED" | "REFUSED" | "UNKNOWN";
+  reasons: string[];
+}
+
 export interface MenuCategory {
   id: string;
   name: string;
@@ -219,7 +224,8 @@ export const menuApi = baseApi.injectEndpoints({
       invalidatesTags: ["AppMenu"],
     }),
 
-    getAppMenuResult: builder.query<{ details: unknown }, { outletId: string; app: DeliveryApp }>({
+    // `sentAt` is not sent: it makes each newly sent menu a new question
+    getAppMenuResult: builder.query<AppMenuResult, { outletId: string; app: DeliveryApp; sentAt?: string }>({
       query: ({ outletId, app }) => ({ url: `/aggregators/${app}/menu`, headers: { "x-outlet-id": outletId } }),
       transformResponse: (response: any) => response?.data ?? response,
     }),
@@ -258,7 +264,7 @@ export const {
   useDeleteModifierGroupMutation,
   useGetAppMenuStatusQuery,
   usePushAppMenuMutation,
-  useLazyGetAppMenuResultQuery,
+  useGetAppMenuResultQuery,
   useGetAppStoreOpenQuery,
   useSetAppStoreOpenMutation,
 } = menuApi;
