@@ -6,6 +6,7 @@ import { TModal } from "@/components/ui/TModal";
 import {
   AppMenuStatus,
   DeliveryApp,
+  useGetAppStoreOpenQuery,
   useLazyGetAppMenuResultQuery,
   usePushAppMenuMutation,
   useSetAppStoreOpenMutation,
@@ -44,6 +45,9 @@ function AppCard({ outletId, app, lastPush }: { outletId: string } & AppMenuStat
   const [pushMenu, { isLoading: isSending }] = usePushAppMenuMutation();
   const [setStoreOpen, { isLoading: isSwitching }] = useSetAppStoreOpenMutation();
   const [getResult, result] = useLazyGetAppMenuResultQuery();
+  const store = useGetAppStoreOpenQuery({ outletId, app }, { refetchOnMountOrArgChange: true });
+  // Unknown while checking, or when the app can't be asked: then both buttons are offered
+  const isOpen = store.isFetching || store.isError ? null : store.data?.open ?? null;
   const isBusy = isSending || isSwitching;
 
   const run = async (action: Action) => {
@@ -58,6 +62,7 @@ function AppCard({ outletId, app, lastPush }: { outletId: string } & AppMenuStat
         const open = action === "START_ORDERS";
         await setStoreOpen({ outletId, app, open }).unwrap();
         setMessage({ ok: true, text: open ? `${name} orders are on.` : `${name} orders are off.` });
+        store.refetch();
       }
     } catch (err) {
       setMessage({ ok: false, text: errorMessage(err) });
@@ -75,6 +80,15 @@ function AppCard({ outletId, app, lastPush }: { outletId: string } & AppMenuStat
             ? `Menu last sent ${new Date(lastPush.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}`
             : "Menu not sent yet"}
         </p>
+        <p className={`text-sm font-bold mt-2 ${isOpen === null ? "text-slate-600" : isOpen ? "text-emerald-700" : "text-rose-700"}`}>
+          {store.isFetching
+            ? `Checking if ${name} is open…`
+            : isOpen === null
+              ? `Could not check if ${name} is open`
+              : isOpen
+                ? `Open: taking ${name} orders`
+                : `Closed: not taking ${name} orders`}
+        </p>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -86,7 +100,9 @@ function AppCard({ outletId, app, lastPush }: { outletId: string } & AppMenuStat
         >
           <Send className="w-4 h-4" /> Send menu to {name}
         </button>
-        {(["START_ORDERS", "STOP_ORDERS"] as const).map((action) => (
+        {(["START_ORDERS", "STOP_ORDERS"] as const)
+          .filter((action) => isOpen === null || isOpen === (action === "STOP_ORDERS"))
+          .map((action) => (
           <button
             key={action}
             type="button"

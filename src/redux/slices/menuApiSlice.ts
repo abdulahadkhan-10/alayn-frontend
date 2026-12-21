@@ -224,6 +224,11 @@ export const menuApi = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data ?? response,
     }),
 
+    getAppStoreOpen: builder.query<{ open: boolean | null }, { outletId: string; app: DeliveryApp }>({
+      query: ({ outletId, app }) => ({ url: `/aggregators/${app}/store`, headers: { "x-outlet-id": outletId } }),
+      transformResponse: (response: any) => response?.data ?? response,
+    }),
+
     setAppStoreOpen: builder.mutation<{ open: boolean }, { outletId: string; app: DeliveryApp; open: boolean }>({
       query: ({ outletId, app, open }) => ({
         url: `/aggregators/${app}/store`,
@@ -254,6 +259,7 @@ export const {
   useGetAppMenuStatusQuery,
   usePushAppMenuMutation,
   useLazyGetAppMenuResultQuery,
+  useGetAppStoreOpenQuery,
   useSetAppStoreOpenMutation,
 } = menuApi;
 
