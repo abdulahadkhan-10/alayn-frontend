@@ -44,7 +44,7 @@ function ticketAge(createdAt: string | undefined, now: number) {
     ? `${Math.floor(minutes / 60)}h ${pad(minutes % 60)}m`
     : `${pad(minutes)}:${pad(totalSeconds % 60)}`;
   const tone = minutes >= TICKET_LATE_MINUTES
-    ? "bg-red-600 text-white border-red-700 animate-pulse"
+    ? "bg-red-600 text-white border-red-700"
     : minutes >= TICKET_WARN_MINUTES
       ? "bg-amber-100 text-amber-800 border-amber-300"
       : "bg-emerald-50 text-emerald-700 border-emerald-200";
