@@ -22,7 +22,8 @@ function startingChoice(lastPlan: PlanCode | null, currentApps: string[]): PlanC
 /**
  * The plan being bought for an outlet, starting from the plan it had. Renewing the same plan adds
  * months after the current end; changing plan (or delivery apps) while active starts now, with the
- * days left credited. Starts over when `outletId` changes.
+ * days left credited. During free coupon access either plan can be bought, and it is added after the
+ * free days. Starts over when `outletId` changes.
  */
 export function usePlanCheckout(subscription: CheckoutSubscription | null | undefined, outletId?: string, preferPlan?: PlanCode) {
   const isActive =
@@ -37,9 +38,10 @@ export function usePlanCheckout(subscription: CheckoutSubscription | null | unde
   const plan = state.outletId === outletId ? state.plan : first();
   const setPlan = (next: PlanChoice) => setState({ outletId, plan: next });
 
-  const currentPlan = isActive ? lastPlan : null;
+  const freeAccess = isActive && !!subscription?.planCode?.startsWith("COUPON_");
+  const currentPlan = isActive && !freeAccess ? lastPlan : null;
   const changing = !!currentPlan && (plan.planCode !== currentPlan || !sameApps(plan.aggregators, currentApps));
   const creditRupees = changing ? upgradeCredit(subscription?.planCode, currentApps.length, subscription?.currentPeriodEnd) : 0;
 
-  return { plan, setPlan, currentPlan, changing, creditRupees };
+  return { plan, setPlan, currentPlan, freeAccess, changing, creditRupees };
 }

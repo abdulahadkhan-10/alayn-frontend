@@ -35,6 +35,8 @@ interface PlanPickerProps {
   currentPlan?: PlanCode | null;
   /** Active delivery apps on the current subscription, so active 2-app Pro branches can't downgrade mid-cycle */
   currentAggregators?: string[];
+  /** On free coupon access, which has every Pro feature: says that Basic's limits apply straight away */
+  freeAccess?: boolean;
   disabled?: boolean;
 }
 
@@ -44,6 +46,7 @@ export default function PlanPicker({
   onChange,
   currentPlan = null,
   currentAggregators = [],
+  freeAccess = false,
   disabled = false,
 }: PlanPickerProps) {
   const radioRefs = useRef<Record<DeliveryOption, HTMLButtonElement | null>>({
@@ -159,6 +162,12 @@ export default function PlanPicker({
                   </li>
                 ))}
               </ul>
+
+              {freeAccess && code === "ALAYN_BASIC" && (
+                <p className="mt-2.5 text-[10.5px] font-medium text-slate-500">
+                  Your free days are added on. Shifts, attendance and full AI stop when you pay.
+                </p>
+              )}
 
               {locked && (
                 <p className="mt-2.5 flex items-center gap-1 text-[10.5px] font-medium text-slate-500">

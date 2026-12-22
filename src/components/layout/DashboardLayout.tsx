@@ -7,6 +7,7 @@ import AppOrderAlerts from "../orders/AppOrderAlerts";
 import { useBranch } from "@/lib/BranchContext";
 import { useAppSelector } from "@/redux/store/hooks";
 import SubscriptionPaywall from "../subscription/SubscriptionPaywall";
+import PlanEndingBanner from "../subscription/PlanEndingBanner";
 import { ProLockedPanel } from "../subscription/ProUpgrade";
 import { isProOnlyRoute, useIsPro } from "@/lib/plan";
 
@@ -143,6 +144,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       <div className="flex flex-1 flex-col overflow-hidden min-w-0">
         <Header onMenuClick={openMobileSidebar} />
         {mounted && !isDemo && !showPaywall && <AppOrderAlerts />}
+        {mounted && !isDemo && !showPaywall && <PlanEndingBanner />}
         <main
           className="flex-1 overflow-y-auto overflow-x-auto p-4 sm:p-6 lg:p-8 min-w-0"
           id="main-content"

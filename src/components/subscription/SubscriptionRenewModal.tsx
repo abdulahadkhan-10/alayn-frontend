@@ -88,7 +88,7 @@ export default function SubscriptionRenewModal({
   }
 
   const { mounted, stateClass } = useModalTransition(isOpen);
-  const { plan, setPlan, currentPlan, changing, creditRupees } = usePlanCheckout(
+  const { plan, setPlan, currentPlan, freeAccess, changing, creditRupees } = usePlanCheckout(
     displayOutlet?.subscription,
     displayOutlet?.id,
     preferPlan
@@ -397,6 +397,7 @@ export default function SubscriptionRenewModal({
                 value={plan}
                 onChange={setPlan}
                 currentPlan={currentPlan}
+                freeAccess={freeAccess}
                 currentAggregators={displayOutlet.subscription?.aggregators}
                 disabled={isBusy || isApplyingCoupon}
               />
