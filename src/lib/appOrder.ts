@@ -1,5 +1,6 @@
 /** What the server sends with an order that came from Swiggy / Zomato */
 export interface AppOrderInfo {
+  id: string;
   app: "SWIGGY" | "ZOMATO";
   /** The order number the customer and the rider see */
   externalOrderId: string;

@@ -318,6 +318,10 @@ export const orderApi = baseApi.injectEndpoints({
       invalidatesTags: ["AppOrders"],
     }),
 
+    callSwiggySupport: builder.mutation<{ asked: boolean }, { id: string; remark: string }>({
+      query: ({ id, remark }) => ({ url: `/aggregators/orders/${id}/support`, method: "POST", body: { remark } }),
+    }),
+
     setServiceChargeWaiver: builder.mutation<Order, { id: string; waive: boolean; reason?: string }>({
       query: ({ id, waive, reason }) => ({
         url: `/orders/${id}/service-charge`,
@@ -354,6 +358,7 @@ export const {
   useGetWaitingAppOrdersQuery,
   useAcceptAppOrderMutation,
   useRejectAppOrderMutation,
+  useCallSwiggySupportMutation,
   useSetServiceChargeWaiverMutation,
   useCancelOrderItemMutation,
 } = orderApi;

@@ -146,6 +146,7 @@ const newSettlementKey = () =>
 
 import { useSocket } from "@/lib/useSocket";
 import { APP_META, appOrderLabel, riderText } from "@/lib/appOrder";
+import SwiggySupport from "@/components/orders/SwiggySupport";
 
 type StatusKey =
   | "SENT_TO_KITCHEN"
@@ -1361,6 +1362,7 @@ export default function LiveOrdersPage() {
                     )}
                   </dl>
                 )}
+                {selectedOrder.appOrder?.app === "SWIGGY" && <SwiggySupport appOrderId={selectedOrder.appOrder.id} />}
 
                 {/* Items */}
                 <div>

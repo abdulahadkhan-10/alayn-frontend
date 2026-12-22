@@ -50,6 +50,7 @@ const mutationSuccessMessages: Record<string, { title: string; message?: string 
   updateOrderStatus: { title: "Order Status Updated", message: "Kitchen order status updated." },
   acceptAppOrder: { title: "Order Accepted", message: "Sent to the kitchen." },
   rejectAppOrder: { title: "Order Rejected" },
+  callSwiggySupport: { title: "Swiggy Support Contacted", message: "Keep your phone close, they may call you." },
 
   // Holidays
   createHoliday: { title: "Holiday Added", message: "Outlet holiday calendar updated." },
