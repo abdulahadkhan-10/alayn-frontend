@@ -101,7 +101,7 @@ export default function CreateOutletPage() {
 
   // A new outlet has no plan yet, so this is always a fresh start, never an upgrade
   const [plan, setPlan] = useState<PlanChoice>(
-    intent?.plan === "ALAYN_BASIC" ? { planCode: "ALAYN_BASIC", aggregators: [] } : { planCode: "ALAYN_PRO", aggregators: ["SWIGGY"] }
+    { planCode: intent?.plan === "ALAYN_BASIC" ? "ALAYN_BASIC" : "ALAYN_PRO" }
   );
   const pricing = calculateSubscriptionPricing(months, appliedCoupon, plan);
   const projectedEnd = calculateProjectedEndDate(months);
@@ -292,7 +292,6 @@ export default function CreateOutletPage() {
       const res = await initiateSubscription({
         outletId: createdOutlet.id,
         planCode: plan.planCode,
-        aggregators: plan.aggregators,
         months,
         couponCode: appliedCoupon?.code,
       }).unwrap();

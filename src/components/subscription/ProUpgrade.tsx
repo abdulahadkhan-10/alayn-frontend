@@ -54,7 +54,7 @@ export function ProLockedPanel({ title, description }: { title: string; descript
       <p className="mt-2 text-sm text-zinc-600">{description}</p>
       <p className="mt-3 text-xs text-zinc-500">
         Pro is {formatRupees(PLANS.ALAYN_PRO.monthly ?? 0)} a month or {formatRupees(PLANS.ALAYN_PRO.yearly)} a year + GST, with
-        full Ask Alayn AI and Swiggy or Zomato (coming soon) included.
+        full Ask Alayn AI, plus Swiggy and Zomato (coming soon).
       </p>
       <div className="mt-5 flex justify-center">
         <UpgradeToProButton />

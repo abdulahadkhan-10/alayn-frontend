@@ -24,13 +24,10 @@ import { useGetOutletsQuery } from "@/redux/slices/outletApiSlice";
 import SubscriptionRenewModal from "@/components/subscription/SubscriptionRenewModal";
 import Skeleton, { SkeletonTheme } from "react-loading-skeleton";
 import "react-loading-skeleton/dist/skeleton.css";
-import { AGGREGATOR_NAMES, effectivePlan, formatRupees, monthlyEquivalent, PLANS, SECOND_AGGREGATOR, withGst, type Aggregator } from "@/lib/pricing";
+import { AGGREGATOR_NAMES, effectivePlan, formatRupees, monthlyEquivalent, PLANS, withGst, type Aggregator } from "@/lib/pricing";
 
 /** An outlet's plan price per month before GST: the monthly rate, or a twelfth of the year for Basic */
-const monthlyPriceOf = (sub?: { planCode?: string; aggregators?: string[] }) => {
-  const plan = effectivePlan(sub?.planCode);
-  return monthlyEquivalent(plan) + (plan === "ALAYN_PRO" && (sub?.aggregators?.length ?? 0) >= 2 ? SECOND_AGGREGATOR.monthly : 0);
-};
+const monthlyPriceOf = (sub?: { planCode?: string }) => monthlyEquivalent(effectivePlan(sub?.planCode));
 
 const planLabelOf = (sub?: { planCode?: string; planName?: string; aggregators?: string[] }) => {
   if (sub?.planCode?.startsWith("COUPON_")) return sub?.planName || "VIP Access";

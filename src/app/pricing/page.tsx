@@ -5,7 +5,7 @@ import { Check, Minus } from "lucide-react";
 import LandingNav from "@/components/landing/LandingNav";
 import LandingFooter from "@/components/landing/LandingFooter";
 import PricingPlans, { PlanSignupLink, SoonTag } from "@/components/pricing/PricingPlans";
-import { BASIC_AI_QUESTIONS, PRO_AI_QUESTIONS, formatRupees, GST_PERCENT, PLANS, SECOND_AGGREGATOR } from "@/lib/pricing";
+import { BASIC_AI_QUESTIONS, PRO_AI_QUESTIONS, formatRupees, GST_PERCENT, PLANS } from "@/lib/pricing";
 import { SITE_URL, regionAlternates } from "@/lib/site-url";
 
 const siteUrl = SITE_URL;
@@ -33,12 +33,7 @@ const DIFFERENCES: [string, Cell, Cell][] = [
   ["Shift scheduling, rosters and swaps", false, true],
   ["Attendance, leave and clock-in terminal", false, true],
   ["Ask Alayn AI", "Daily questions on sales and menu", "More daily questions, on stock, waste, staff and forecasts too"],
-  ["Swiggy or Zomato integration", false, { text: "One included", soon: true }],
-  [
-    "Second delivery app (add-on)",
-    false,
-    `+${formatRupees(SECOND_AGGREGATOR.monthly)}/mo or +${formatRupees(SECOND_AGGREGATOR.yearly)}/yr`,
-  ],
+  ["Swiggy and Zomato integration", false, { text: "Both included", soon: true }],
 ];
 
 const IN_BOTH: { text: string; soon?: boolean }[] = [
@@ -181,8 +176,8 @@ export default function PricingPage() {
             <Link href="/billing-software" className="font-medium text-[var(--espresso)] underline decoration-[var(--amber)] decoration-2 underline-offset-4 hover:text-[var(--amber)]">
               billing
             </Link>
-            , kitchen and stock. Alayn Pro adds your staff rota and the full Ask Alayn AI, with Swiggy or Zomato included when it
-            launches. Basic is paid by the year; Pro monthly, or for the year and save.
+            , kitchen and stock. Alayn Pro adds your staff rota and the full Ask Alayn AI, with Swiggy and Zomato included when they
+            launch. Basic is paid by the year; Pro monthly, or for the year and save.
           </p>
         </div>
 

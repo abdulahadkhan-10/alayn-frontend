@@ -74,7 +74,6 @@ export default function SubscriptionPaywall({ targetBranch }: SubscriptionPaywal
       const res = await initiateSubscription({
         outletId: branchToPay.id,
         planCode: plan.planCode,
-        aggregators: plan.aggregators,
         months,
         couponCode: appliedCoupon?.code,
       }).unwrap();
@@ -300,7 +299,6 @@ export default function SubscriptionPaywall({ targetBranch }: SubscriptionPaywal
             value={plan}
             onChange={setPlan}
             currentPlan={currentPlan}
-            currentAggregators={branchToPay?.subscription?.aggregators}
             disabled={isBusy || isApplyingCoupon}
           />
 

@@ -3,8 +3,7 @@
  * backend, which decides what is charged.
  *
  * - Basic: ₹5,999 a year, sold by the year only. Everything except shift scheduling and full Ask Alayn AI.
- * - Pro: ₹1,499 a month or ₹11,999 a year. Everything, plus one of Swiggy or Zomato.
- * - Both Swiggy and Zomato on Pro: the second one is ₹499 a month or ₹4,999 a year more.
+ * - Pro: ₹1,499 a month or ₹11,999 a year. Everything, with Swiggy and Zomato both included.
  */
 export type PlanCode = "ALAYN_BASIC" | "ALAYN_PRO";
 export type Aggregator = "SWIGGY" | "ZOMATO";
@@ -20,9 +19,6 @@ export const billsMonthly = (planCode: PlanCode) => PLANS[planCode].monthly !== 
 
 /** What a plan costs per month: the monthly price, or a twelfth of the yearly one for a yearly-only plan */
 export const monthlyEquivalent = (planCode: PlanCode) => PLANS[planCode].monthly ?? Math.round((PLANS[planCode].yearly / 12) * 100) / 100;
-
-/** The second delivery app on Pro */
-export const SECOND_AGGREGATOR = { monthly: 499, yearly: 4999 };
 
 export const AGGREGATOR_NAMES: Record<Aggregator, string> = { SWIGGY: "Swiggy", ZOMATO: "Zomato" };
 
@@ -45,14 +41,10 @@ export function allowedMonths(planCode: PlanCode, months: number): number {
   return billsMonthly(planCode) ? m : Math.min(MAX_MONTHS, Math.ceil(m / 12) * 12);
 }
 
-const priceFor = (price: { monthly: number | null; yearly: number }, months: number) =>
-  Math.floor(months / 12) * price.yearly + (months % 12) * (price.monthly ?? 0);
-
 /** Price before GST for some months: each full year at the yearly price, the months left over at the monthly price */
-export function basePriceFor(planCode: PlanCode, months: number, aggregatorCount = 0): number {
+export function basePriceFor(planCode: PlanCode, months: number): number {
   const m = allowedMonths(planCode, months);
-  const addOn = planCode === "ALAYN_PRO" && aggregatorCount >= 2 ? priceFor(SECOND_AGGREGATOR, m) : 0;
-  return priceFor(PLANS[planCode], m) + addOn;
+  return Math.floor(m / 12) * PLANS[planCode].yearly + (m % 12) * (PLANS[planCode].monthly ?? 0);
 }
 
 /** What paying yearly saves against paying month by month for 12 months */
@@ -75,11 +67,11 @@ export function effectivePlan(planCode: string | null | undefined): PlanCode {
  * Credit for the days left on the current plan when an outlet changes plan, valued at that plan's
  * yearly price (the backend works it out the same way; it decides).
  */
-export function upgradeCredit(planCode: string | null | undefined, aggregatorCount: number, periodEnd?: string | null): number {
+export function upgradeCredit(planCode: string | null | undefined, periodEnd?: string | null): number {
   if (!periodEnd || planCode?.startsWith("COUPON_")) return 0;
   const daysLeft = (new Date(periodEnd).getTime() - Date.now()) / 86_400_000;
   if (daysLeft <= 0) return 0;
-  const perDay = basePriceFor(effectivePlan(planCode), 12, aggregatorCount) / 365;
+  const perDay = basePriceFor(effectivePlan(planCode), 12) / 365;
   return Math.round(perDay * daysLeft * 100) / 100;
 }
 

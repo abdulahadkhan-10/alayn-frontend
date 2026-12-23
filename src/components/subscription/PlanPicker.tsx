@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useRef } from "react";
+import React from "react";
 import { Check, Lock } from "lucide-react";
-import { AGGREGATOR_NAMES, formatRupees, PlanCode, PLANS, SECOND_AGGREGATOR } from "@/lib/pricing";
+import { formatRupees, PlanCode, PLANS } from "@/lib/pricing";
 import type { PlanChoice } from "./SubscriptionMonthSelector";
 
 const FEATURES: Record<PlanCode, string[]> = {
@@ -16,89 +16,35 @@ const FEATURES: Record<PlanCode, string[]> = {
     "Everything in Basic",
     "Shifts, attendance & leave",
     "Full AI: stock, staff & forecasts",
-    "Swiggy or Zomato (coming soon)",
+    "Swiggy & Zomato (coming soon)",
   ],
 };
-
-type DeliveryOption = "SWIGGY" | "ZOMATO" | "BOTH";
-
-const DELIVERY_OPTIONS: readonly { id: DeliveryOption; label: string }[] = [
-  { id: "SWIGGY", label: AGGREGATOR_NAMES.SWIGGY },
-  { id: "ZOMATO", label: AGGREGATOR_NAMES.ZOMATO },
-  { id: "BOTH", label: "Both" },
-];
 
 interface PlanPickerProps {
   value: PlanChoice;
   onChange: (choice: PlanChoice) => void;
   /** The outlet's current plan while it is active: shown as "Current", and Basic can't be picked from Pro */
   currentPlan?: PlanCode | null;
-  /** Active delivery apps on the current subscription, so active 2-app Pro branches can't downgrade mid-cycle */
-  currentAggregators?: string[];
   /** On free coupon access, which has every Pro feature: says that Basic's limits apply straight away */
   freeAccess?: boolean;
   disabled?: boolean;
 }
 
-/** Basic or Pro, and for Pro, Swiggy, Zomato or both */
+/** Basic or Pro */
 export default function PlanPicker({
   value,
   onChange,
   currentPlan = null,
-  currentAggregators = [],
   freeAccess = false,
   disabled = false,
 }: PlanPickerProps) {
-  const radioRefs = useRef<Record<DeliveryOption, HTMLButtonElement | null>>({
-    SWIGGY: null,
-    ZOMATO: null,
-    BOTH: null,
-  });
-
-  const lockedToBoth = currentPlan === "ALAYN_PRO" && currentAggregators.length >= 2;
-
   const pick = (planCode: PlanCode) => {
     if (disabled || planCode === value.planCode) return;
-    onChange({
-      planCode,
-      aggregators: planCode === "ALAYN_PRO" ? (lockedToBoth ? ["SWIGGY", "ZOMATO"] : ["SWIGGY"]) : [],
-    });
-  };
-
-  const selectedDelivery: DeliveryOption =
-    value.aggregators.length >= 2
-      ? "BOTH"
-      : value.aggregators[0] === "ZOMATO"
-        ? "ZOMATO"
-        : "SWIGGY";
-
-  const selectDelivery = (opt: DeliveryOption, focus = false) => {
-    if (disabled) return;
-    if (lockedToBoth && opt !== "BOTH") return;
-    if (opt === "BOTH") {
-      onChange({ planCode: "ALAYN_PRO", aggregators: ["SWIGGY", "ZOMATO"] });
-    } else {
-      onChange({ planCode: "ALAYN_PRO", aggregators: [opt] });
-    }
-    if (focus) radioRefs.current[opt]?.focus();
-  };
-
-  const handleDeliveryKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, current: DeliveryOption) => {
-    if (lockedToBoth) return;
-    const enabled = DELIVERY_OPTIONS.map((o) => o.id);
-    const idx = enabled.indexOf(current);
-    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-      e.preventDefault();
-      selectDelivery(enabled[(idx + 1) % enabled.length], true);
-    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-      e.preventDefault();
-      selectDelivery(enabled[(idx - 1 + enabled.length) % enabled.length], true);
-    }
+    onChange({ planCode });
   };
 
   return (
-    <div className="space-y-2.5">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         {(Object.keys(PLANS) as PlanCode[]).map((code) => {
           const plan = PLANS[code];
           const selected = value.planCode === code;
@@ -177,54 +123,6 @@ export default function PlanPicker({
             </button>
           );
         })}
-      </div>
-
-      {value.planCode === "ALAYN_PRO" && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5">
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-slate-800">
-              Delivery partner <span className="font-normal text-slate-400">(coming soon)</span>
-            </p>
-            <p className="text-[11px] text-slate-500 tabular-nums">
-              {lockedToBoth
-                ? "Both Swiggy & Zomato active on current period"
-                : `1 included · Both +${formatRupees(SECOND_AGGREGATOR.monthly)}/mo (+${formatRupees(SECOND_AGGREGATOR.yearly)}/yr)`}
-            </p>
-          </div>
-          <div
-            role="radiogroup"
-            aria-label="Delivery partner"
-            className="inline-grid grid-cols-3 rounded-lg bg-slate-200/70 p-0.5 shrink-0"
-          >
-            {DELIVERY_OPTIONS.map((opt) => {
-              const active = selectedDelivery === opt.id;
-              const optDisabled = disabled || (lockedToBoth && opt.id !== "BOTH");
-              return (
-                <button
-                  key={opt.id}
-                  ref={(el) => {
-                    radioRefs.current[opt.id] = el;
-                  }}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  tabIndex={active ? 0 : -1}
-                  disabled={optDisabled}
-                  onClick={() => selectDelivery(opt.id)}
-                  onKeyDown={(e) => handleDeliveryKeyDown(e, opt.id)}
-                  className={`rounded-md px-3 py-1 text-xs transition-colors duration-150 ${
-                    active
-                      ? "bg-white font-semibold text-slate-900 shadow-2xs"
-                      : "font-medium text-slate-600 hover:text-slate-900"
-                  } ${optDisabled ? "opacity-45 cursor-not-allowed" : "cursor-pointer"}`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

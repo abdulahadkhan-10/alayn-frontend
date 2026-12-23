@@ -3,7 +3,7 @@
 import React, { useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
-import { formatRupees, PLANS, SECOND_AGGREGATOR, withGst, yearlySaving, type PlanCode } from "@/lib/pricing";
+import { formatRupees, PLANS, withGst, yearlySaving, type PlanCode } from "@/lib/pricing";
 
 /** Pro's saving when paid yearly, as a whole percentage of 12 monthly payments */
 const PRO_YEARLY_SAVING_PERCENT = Math.floor((yearlySaving("ALAYN_PRO") / ((PLANS.ALAYN_PRO.monthly ?? 0) * 12)) * 100);
@@ -55,7 +55,7 @@ const PRO_POINTS: { lead: string; text: string; soon?: boolean }[] = [
   { lead: "Your staff rota", text: "weekly shifts, swaps and leave approvals in one place." },
   { lead: "Attendance you can trust", text: "staff clock in only at the outlet, with late marks." },
   { lead: "The full Ask Alayn AI", text: "more questions a day, about stock, waste, staff and forecasts too." },
-  { lead: "Swiggy or Zomato", text: "orders straight to your kitchen, included when it launches.", soon: true },
+  { lead: "Swiggy and Zomato", text: "orders straight to your kitchen, both included when they launch.", soon: true },
 ];
 
 function Price({ plan, cycle: pickedCycle, dark = false, animated = false }: { plan: PlanCode; cycle: Cycle; dark?: boolean; animated?: boolean }) {
@@ -101,7 +101,6 @@ export default function PricingPlans() {
     monthly: null,
     yearly: null,
   });
-  const addOn = cycle === "monthly" ? SECOND_AGGREGATOR.monthly : SECOND_AGGREGATOR.yearly;
 
   const selectCycle = (next: Cycle, focusTarget = false) => {
     if (next !== cycle) {
@@ -214,11 +213,7 @@ export default function PricingPlans() {
             ))}
           </ul>
           <p className="mt-auto border-t border-white/15 pt-5 text-[13px] leading-relaxed text-[var(--muted-on-dark)] lg:min-h-[4rem]">
-            Want both Swiggy and Zomato? Add the second one for{" "}
-            <strong className="whitespace-nowrap font-semibold text-white tabular-nums">
-              {formatRupees(addOn)} / {cycle === "monthly" ? "month" : "year"} + GST
-            </strong>
-            .
+            Swiggy and Zomato are both part of Pro, with no extra charge from Alayn.
           </p>
         </article>
         {/* Basic: plain paper, deliberately quiet — border elevation only, no ghost-card shadow */}

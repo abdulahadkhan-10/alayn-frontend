@@ -2,12 +2,11 @@
 
 import React from "react";
 import { Plus, Minus } from "lucide-react";
-import { Aggregator, allowedMonths, basePriceFor, billsMonthly, formatRupees, GST_PERCENT, MAX_MONTHS, PlanCode, PLANS, SECOND_AGGREGATOR } from "@/lib/pricing";
+import { allowedMonths, basePriceFor, billsMonthly, formatRupees, GST_PERCENT, MAX_MONTHS, PlanCode, PLANS } from "@/lib/pricing";
 
-/** The plan being bought: Basic, or Pro with Swiggy and/or Zomato */
+/** The plan being bought */
 export interface PlanChoice {
   planCode: PlanCode;
-  aggregators: Aggregator[];
 }
 
 interface SubscriptionMonthSelectorProps {
@@ -31,18 +30,8 @@ interface SubscriptionMonthSelectorProps {
   promoSlot?: React.ReactNode;
 }
 
-/** Monthly and yearly price of a plan choice, before GST. Monthly is null for a yearly-only plan. */
-export function planPrices(plan: PlanChoice) {
-  const both = plan.planCode === "ALAYN_PRO" && plan.aggregators.length >= 2;
-  const monthly = PLANS[plan.planCode].monthly;
-  return {
-    monthly: monthly === null ? null : monthly + (both ? SECOND_AGGREGATOR.monthly : 0),
-    yearly: PLANS[plan.planCode].yearly + (both ? SECOND_AGGREGATOR.yearly : 0),
-  };
-}
-
 export function presetOptions(plan: PlanChoice) {
-  const { monthly, yearly } = planPrices(plan);
+  const { monthly, yearly } = PLANS[plan.planCode];
   if (monthly === null) {
     // Basic is sold by the year only
     return [1, 2, 3].map((years) => ({
@@ -76,7 +65,7 @@ export function calculateSubscriptionPricing(
 ) {
   const gstRatePercent = GST_PERCENT;
   const safeMonths = allowedMonths(plan.planCode, months);
-  const planTotal = basePriceFor(plan.planCode, safeMonths, plan.aggregators.length);
+  const planTotal = basePriceFor(plan.planCode, safeMonths);
   const credit = Math.min(planTotal, Math.max(0, creditRupees));
   const rawBaseTotal = Math.round((planTotal - credit) * 100) / 100;
   let discountRupees = 0;
@@ -158,7 +147,6 @@ export default function SubscriptionMonthSelector({
 
   const pricing = calculateSubscriptionPricing(months, coupon, plan, creditRupees);
   const projectedEnd = calculateProjectedEndDate(months, currentPeriodEnd, startsNow);
-  const prices = planPrices(plan);
   const presets = presetOptions(plan);
 
   const handlePresetSelect = (m: number) => {
@@ -270,8 +258,7 @@ export default function SubscriptionMonthSelector({
       <div className="border-t border-slate-100 pt-3.5 space-y-1.5">
         <div className="flex justify-between text-xs text-slate-600">
           <span>
-            {PLANS[plan.planCode].name}
-            {plan.aggregators.length >= 2 ? " + second delivery app" : ""} ({durationLabel(months)})
+            {PLANS[plan.planCode].name} ({durationLabel(months)})
           </span>
           <span className="font-medium text-slate-800 tabular-nums">
             ₹{pricing.planTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
@@ -307,7 +294,7 @@ export default function SubscriptionMonthSelector({
 
         {months >= 12 && (
           <p className="pt-1 text-[11px] text-slate-400">
-            Annual billing ({formatRupees(prices.yearly)}/yr + GST) is non-refundable.
+            Annual billing ({formatRupees(PLANS[plan.planCode].yearly)}/yr + GST) is non-refundable.
           </p>
         )}
 

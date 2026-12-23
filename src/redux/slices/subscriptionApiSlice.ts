@@ -78,7 +78,7 @@ export const subscriptionApi = baseApi.injectEndpoints({
 
     initiateOutletSubscription: builder.mutation<
       InitiateSubscriptionResponse,
-      { outletId: string; planCode: "ALAYN_BASIC" | "ALAYN_PRO"; aggregators?: string[]; months?: number; couponCode?: string }
+      { outletId: string; planCode: "ALAYN_BASIC" | "ALAYN_PRO"; months?: number; couponCode?: string }
     >({
       query: (body) => ({
         url: "/subscriptions/outlets/initiate",

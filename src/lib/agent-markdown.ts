@@ -129,8 +129,7 @@ Alayn AI is a restaurant billing software and operating system for restaurants, 
 Everything in Basic, plus:
 - Shift scheduling, rosters, swaps, attendance, leave and the clock-in terminal
 - Full Ask Alayn AI: sales, stock, waste, staff and forecasts
-- Swiggy or Zomato integration, one included (coming soon)
-- Both Swiggy and Zomato: the second is ₹499 a month or ₹4,999 a year + GST
+- Swiggy and Zomato integration, both included at no extra charge (coming soon)
 
 ## How Billing Works
 - Each outlet has its own subscription.

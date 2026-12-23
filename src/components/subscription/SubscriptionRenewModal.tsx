@@ -25,7 +25,6 @@ interface ModalOutlet {
   subscription?: {
     status?: string;
     planCode?: string;
-    aggregators?: string[];
     currentPeriodEnd?: string;
     monthlyFeePaise?: number;
   } | null;
@@ -142,7 +141,6 @@ export default function SubscriptionRenewModal({
       const res = await initiateSubscription({
         outletId: displayOutlet.id,
         planCode: plan.planCode,
-        aggregators: plan.aggregators,
         months,
         couponCode: appliedCoupon?.code,
       }).unwrap();
@@ -398,7 +396,6 @@ export default function SubscriptionRenewModal({
                 onChange={setPlan}
                 currentPlan={currentPlan}
                 freeAccess={freeAccess}
-                currentAggregators={displayOutlet.subscription?.aggregators}
                 disabled={isBusy || isApplyingCoupon}
               />
 
