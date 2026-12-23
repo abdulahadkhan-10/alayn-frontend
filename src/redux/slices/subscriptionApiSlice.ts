@@ -17,6 +17,8 @@ export interface InitiateSubscriptionResponse {
   orderId: string;
   cfOrderId: string | null;
   paymentSessionId: string | null;
+  /** Test or live Cashfree, as set on the server */
+  gatewayMode?: "sandbox" | "production";
   /** True when a coupon covered the whole amount and the server activated the branch directly. */
   paidWithoutGateway?: boolean;
   orderAmountRupees: number;

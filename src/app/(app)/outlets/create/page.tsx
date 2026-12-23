@@ -306,7 +306,7 @@ export default function CreateOutletPage() {
       // 2. Open Cashfree Drop-in Checkout Modal
       await openCashfreeCheckout({
         paymentSessionId,
-        mode: process.env.NEXT_PUBLIC_CASHFREE_MODE === "production" ? "production" : "sandbox",
+        mode: res.gatewayMode,
         onSuccess: async () => {
           try {
             // 3. Fast-track server-side verification

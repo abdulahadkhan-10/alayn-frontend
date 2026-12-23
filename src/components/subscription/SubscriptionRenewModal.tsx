@@ -160,7 +160,7 @@ export default function SubscriptionRenewModal({
 
       await openCashfreeCheckout({
         paymentSessionId,
-        mode: process.env.NEXT_PUBLIC_CASHFREE_MODE === "production" ? "production" : "sandbox",
+        mode: res.gatewayMode,
         onSuccess: async () => {
           try {
             await verifyPayment({ orderId }).unwrap();
