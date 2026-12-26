@@ -40,22 +40,21 @@ export function PlanSignupLink({ plan, className, children }: { plan: PlanCode; 
 const CYCLES: Cycle[] = ["monthly", "yearly"];
 
 // Basic: what runs service. Same lead + description hierarchy as Pro for visual symmetry.
-const BASIC_POINTS: { lead: string; text: string; soon?: boolean }[] = [
+const BASIC_POINTS: { lead: string; text: string }[] = [
   { lead: "POS billing", text: "on unlimited counters, with table QR menus." },
   { lead: "Kitchen display", text: "and KOT printing." },
   { lead: "Inventory", text: "with batch expiry, purchase orders and waste." },
   { lead: "Sales reports", text: "staff directory and logins." },
   { lead: "Ask Alayn AI", text: "daily questions on sales and menu." },
-  { lead: "Quickii", text: "your own delivery link and QR code, with no commission.", soon: true },
 ];
 
 // Pro: what changes for the owner, led by what works today. Each line names the outcome first.
-const PRO_POINTS: { lead: string; text: string; soon?: boolean }[] = [
+const PRO_POINTS: { lead: string; text: string }[] = [
   { lead: "Everything in Basic", text: "for the same outlet." },
   { lead: "Your staff rota", text: "weekly shifts, swaps and leave approvals in one place." },
   { lead: "Attendance you can trust", text: "staff clock in only at the outlet, with late marks." },
   { lead: "The full Ask Alayn AI", text: "more questions a day, about stock, waste, staff and forecasts too." },
-  { lead: "Swiggy and Zomato", text: "orders straight to your kitchen, both included when they launch.", soon: true },
+  { lead: "Swiggy and Zomato", text: "orders straight to your kitchen, both included." },
 ];
 
 function Price({ plan, cycle: pickedCycle, dark = false, animated = false }: { plan: PlanCode; cycle: Cycle; dark?: boolean; animated?: boolean }) {
@@ -207,7 +206,6 @@ export default function PricingPlans() {
                 <Check className="mt-1 h-[18px] w-[18px] shrink-0 text-[var(--amber-on-dark)]" aria-hidden="true" />
                 <span className="text-[var(--muted-on-dark)]">
                   <strong className="font-semibold text-white">{p.lead}:</strong> {p.text}
-                  {p.soon && <SoonTag dark />}
                 </span>
               </li>
             ))}
@@ -239,7 +237,6 @@ export default function PricingPlans() {
                 <Check className="mt-1 h-[18px] w-[18px] shrink-0 text-[var(--amber)]" aria-hidden="true" />
                 <span className="text-[var(--muted)]">
                   <strong className="font-semibold text-[var(--espresso)]">{p.lead}:</strong> {p.text}
-                  {p.soon && <SoonTag />}
                 </span>
               </li>
             ))}
@@ -251,17 +248,5 @@ export default function PricingPlans() {
 
       </div>
     </section>
-  );
-}
-
-export function SoonTag({ dark = false }: { dark?: boolean }) {
-  return (
-    <span
-      className={`ml-2 inline-block whitespace-nowrap rounded-full px-2 py-0.5 align-[1px] text-[11px] font-semibold ${
-        dark ? "bg-white/10 text-[var(--chip-on-dark)] ring-1 ring-white/15" : "bg-[var(--cream-light)] text-[var(--muted)] ring-1 ring-[var(--border-warm)]"
-      }`}
-    >
-      Coming soon
-    </span>
   );
 }

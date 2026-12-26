@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Check, Minus } from "lucide-react";
 import LandingNav from "@/components/landing/LandingNav";
 import LandingFooter from "@/components/landing/LandingFooter";
-import PricingPlans, { PlanSignupLink, SoonTag } from "@/components/pricing/PricingPlans";
+import PricingPlans, { PlanSignupLink } from "@/components/pricing/PricingPlans";
 import { BASIC_AI_QUESTIONS, PRO_AI_QUESTIONS, formatRupees, GST_PERCENT, PLANS } from "@/lib/pricing";
 import { SITE_URL, regionAlternates } from "@/lib/site-url";
 
@@ -26,17 +26,17 @@ export const metadata: Metadata = {
 // Prices live in src/lib/pricing.ts (the backend's src/modules/subscription/pricing.ts decides what
 // is charged). Keep the "/pricing" entry in src/lib/agent-markdown.ts in step with this page.
 
-type Cell = boolean | string | { text: string; soon: true };
+type Cell = boolean | string;
 
 // Only where the plans differ, led by what works today. Features both plans share are listed under the table.
 const DIFFERENCES: [string, Cell, Cell][] = [
   ["Shift scheduling, rosters and swaps", false, true],
   ["Attendance, leave and clock-in terminal", false, true],
   ["Ask Alayn AI", "Daily questions on sales and menu", "More daily questions, on stock, waste, staff and forecasts too"],
-  ["Swiggy and Zomato integration", false, { text: "Both included", soon: true }],
+  ["Swiggy and Zomato integration", false, "Both included"],
 ];
 
-const IN_BOTH: { text: string; soon?: boolean }[] = [
+const IN_BOTH: { text: string }[] = [
   { text: "POS billing on unlimited counters" },
   { text: "Table QR menus" },
   { text: "Kitchen display and KOT printing" },
@@ -45,7 +45,6 @@ const IN_BOTH: { text: string; soon?: boolean }[] = [
   { text: "Waste logging and alerts" },
   { text: "Sales reports and analytics" },
   { text: "Staff directory, logins and roles" },
-  { text: "Quickii: your own delivery link and QR code, with no commission", soon: true },
 ];
 
 const FAQ: { q: string; a: React.ReactNode }[] = [
@@ -68,10 +67,6 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   {
     q: "How many Ask Alayn AI questions do I get?",
     a: `Alayn Basic includes ${BASIC_AI_QUESTIONS} questions a day about your sales and menu. Alayn Pro includes ${PRO_AI_QUESTIONS} a day and covers stock, waste, staff and forecasts too. Questions reset at midnight and are shared by everyone at the outlet.`,
-  },
-  {
-    q: "What does “coming soon” mean?",
-    a: "Quickii, your own delivery link and QR code for taking delivery orders without paying commission, and the Swiggy and Zomato integrations are being built now. They switch on for your outlet when they launch, at no extra cost on the plan that includes them.",
   },
   {
     q: "How do I pay?",
@@ -104,13 +99,7 @@ function CompareCell({ value, pro = false }: { value: Cell; pro?: boolean }) {
       </>
     );
   }
-  if (typeof value === "string") return <span className="text-[13px] leading-snug tabular-nums [overflow-wrap:normal]">{value}</span>;
-  return (
-    <span className="text-[13px] leading-snug tabular-nums">
-      {value.text}
-      <SoonTag />
-    </span>
-  );
+  return <span className="text-[13px] leading-snug tabular-nums [overflow-wrap:normal]">{value}</span>;
 }
 
 export default function PricingPage() {
@@ -258,10 +247,7 @@ export default function PricingPage() {
               {IN_BOTH.map((f) => (
                 <li key={f.text} className="flex gap-3">
                   <Check className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--amber)]" aria-hidden="true" />
-                  <span>
-                    {f.text}
-                    {f.soon && <SoonTag />}
-                  </span>
+                  <span>{f.text}</span>
                 </li>
               ))}
             </ul>

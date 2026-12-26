@@ -10,13 +10,12 @@ const FEATURES: Record<PlanCode, string[]> = {
     "POS, table QR & kitchen display",
     "Inventory, POs & waste tracking",
     "Reports, staff logins & daily AI",
-    "Quickii direct link (coming soon)",
   ],
   ALAYN_PRO: [
     "Everything in Basic",
     "Shifts, attendance & leave",
     "Full AI: stock, staff & forecasts",
-    "Swiggy & Zomato (coming soon)",
+    "Swiggy & Zomato orders",
   ],
 };
 

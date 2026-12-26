@@ -14,12 +14,13 @@ const FEATURED = 8;
 const CLIENTS: Client[] = [
   { name: "Al Baik", logo: "/albaik.webp", subtitle: "QSR Chain" },
   { name: "Mezbaan", logo: "/mezbaan.webp", subtitle: "Fine Dining" },
-  { name: "Origami Café", logo: "/origami.webp", subtitle: "Japanese Dining" },
+  { name: "Al Mutam", logo: "/almutam.webp", subtitle: "Authentic Chinese" },
   { name: "The Meatt Boys", logo: "/meatboys.jpeg", subtitle: "Burgers & Grills" },
   { name: "MúrAbba", logo: "/murabba.jpeg", subtitle: "Luxury Café" },
   { name: "Abb's Corner", logo: "/abbcorner.png", subtitle: "Burgers & Fries", tight: true },
   { name: "Gully Bites", logo: "/gullybites.webp", subtitle: "Smash Burgers & Wraps" },
   { name: "Bowl Bite's", logo: "/bowlbites.png", subtitle: "Desserts & Shakes", tight: true },
+  { name: "Origami Café", logo: "/origami.webp", subtitle: "Japanese Dining" },
 ];
 
 function ClientCards({ clients }: { clients: Client[] }) {

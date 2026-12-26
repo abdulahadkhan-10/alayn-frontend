@@ -123,13 +123,12 @@ Alayn AI is a restaurant billing software and operating system for restaurants, 
 - Sales reports and analytics
 - Staff directory, logins and roles
 - Ask Alayn AI: daily questions on sales and menu
-- Quickii: your own delivery link and QR code, so customers order delivery directly with no commission (coming soon)
 
 ## Alayn Pro
 Everything in Basic, plus:
 - Shift scheduling, rosters, swaps, attendance, leave and the clock-in terminal
 - Full Ask Alayn AI: sales, stock, waste, staff and forecasts
-- Swiggy and Zomato integration, both included at no extra charge (coming soon)
+- Swiggy and Zomato integration, both included at no extra charge
 
 ## How Billing Works
 - Each outlet has its own subscription.
