@@ -458,6 +458,14 @@ html {
   background: rgba(27, 42, 74, 0.03);
 }
 
+/* ---- Restaurant logo belt ---- */
+/* The track holds the row twice, so -50% loops without a jump */
+@keyframes plate-belt {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
 /* ---- Scroll indicator ---- */
 @keyframes scroll-bounce {
   0%, 100% { transform: translateY(0); opacity: 0.5; }

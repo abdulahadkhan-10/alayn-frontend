@@ -1,54 +1,90 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Image from "next/image";
+import { Pause, Play } from "lucide-react";
 import { FieldScene } from "../motion/GlobalField";
 import { Assemble } from "../motion/primitives";
 
-type Client = { name: string; logo: string; subtitle: string; tight?: boolean };
+type Client = {
+  name: string;
+  logo: string;
+  subtitle: string;
+  /** The logo is already a circle, so it fills the plate */
+  round?: boolean;
+  /** Plate colour, for a logo whose file has a coloured background */
+  plate?: string;
+};
 
-// The first FEATURED are always shown; the rest open from the "See all" button. Put the best known first.
-const FEATURED = 8;
-
-// tight: the artwork fills its file edge to edge, so it needs a little room to look as big as the others
+// Add a restaurant here and it joins the belt; nothing else needs to change.
 const CLIENTS: Client[] = [
   { name: "Al Baik", logo: "/albaik.webp", subtitle: "QSR Chain" },
   { name: "Mezbaan", logo: "/mezbaan.webp", subtitle: "Fine Dining" },
-  { name: "Al Mutam", logo: "/almutam.webp", subtitle: "Authentic Chinese" },
-  { name: "The Meatt Boys", logo: "/meatboys.jpeg", subtitle: "Burgers & Grills" },
-  { name: "MúrAbba", logo: "/murabba.jpeg", subtitle: "Luxury Café" },
-  { name: "Abb's Corner", logo: "/abbcorner.png", subtitle: "Burgers & Fries", tight: true },
-  { name: "Gully Bites", logo: "/gullybites.webp", subtitle: "Smash Burgers & Wraps" },
-  { name: "Bowl Bite's", logo: "/bowlbites.png", subtitle: "Desserts & Shakes", tight: true },
+  { name: "Al Mutam", logo: "/almutam.webp", subtitle: "Authentic Chinese", plate: "#000000" },
+  { name: "The Meatt Boys", logo: "/meatboys.jpeg", subtitle: "Burgers & Grills", round: true },
+  { name: "MúrAbba", logo: "/murabba.jpeg", subtitle: "Luxury Café", round: true },
+  { name: "Abb's Corner", logo: "/abbcorner.png", subtitle: "Burgers & Fries", round: true },
+  { name: "Gully Bites", logo: "/gullybites.webp", subtitle: "Smash Burgers & Wraps", round: true },
+  { name: "Bowl Bite's", logo: "/bowlbites.png", subtitle: "Desserts & Shakes" },
   { name: "Origami Café", logo: "/origami.webp", subtitle: "Japanese Dining" },
 ];
 
-function ClientCards({ clients }: { clients: Client[] }) {
+const ROWS = CLIENTS.length > 40 ? 3 : CLIENTS.length > 14 ? 2 : 1;
+const SECONDS_PER_PLATE = 5;
+// Half the track must be wider than the screen or the loop shows a gap: 16 plates cover 3,500px
+const MIN_PLATES = 16;
+
+function Belt({ clients, reverse, paused }: { clients: Client[]; reverse: boolean; paused: boolean }) {
+  const perHalf = clients.length * Math.ceil(MIN_PLATES / clients.length);
+  const plates = Array.from({ length: perHalf * 2 }, (_, i) => clients[i % clients.length]);
   return (
-    <ul className="flex flex-wrap justify-center gap-3 sm:gap-5">
-      {clients.map((client) => (
-        <li
-          key={client.name}
-          className="flex w-[calc(50%-6px)] flex-col items-center rounded-2xl border border-slate-200/70 bg-white px-3 py-5 text-center sm:w-[calc(50%-10px)] sm:px-5 sm:py-6 md:w-[calc(25%-15px)]"
-        >
-          <div className="relative h-24 w-full max-w-40 sm:h-28">
-            <Image
-              src={client.logo}
-              alt={`${client.name} logo`}
-              fill
-              sizes="160px"
-              className={`object-contain ${client.tight ? "p-1.5" : ""}`}
-            />
-          </div>
-          <h3 className="mt-4 text-sm font-bold text-[var(--espresso)] sm:text-base">{client.name}</h3>
-          <p className="mt-0.5 text-xs text-slate-600 sm:text-sm">{client.subtitle}</p>
-        </li>
-      ))}
-    </ul>
+    // Reduced motion: the belt stands still, repeats are hidden and it scrolls by hand
+    <div className="group overflow-hidden motion-reduce:overflow-x-auto">
+      <ul
+        className="flex w-max animate-[plate-belt_linear_infinite] group-hover:[animation-play-state:paused] motion-reduce:animate-none"
+        style={{
+          animationDuration: `${perHalf * SECONDS_PER_PLATE}s`,
+          animationDirection: reverse ? "reverse" : "normal",
+          animationPlayState: paused ? "paused" : undefined,
+        }}
+      >
+        {plates.map((client, i) => {
+          const repeat = i >= clients.length;
+          return (
+            <li
+              key={i}
+              aria-hidden={repeat}
+              className={`w-40 shrink-0 text-center sm:w-56 ${repeat ? "motion-reduce:hidden" : ""}`}
+            >
+              <div
+                className="relative mx-auto h-32 w-32 overflow-hidden rounded-full border border-[var(--border-warm)] shadow-[0_14px_28px_-14px_rgba(27,42,74,0.35)] sm:h-44 sm:w-44"
+                style={{ background: client.plate ?? "#FFFFFF" }}
+              >
+                <div className={`absolute ${client.round ? "inset-1.5" : client.plate ? "inset-[8%]" : "inset-[14%]"}`}>
+                  <Image
+                    src={client.logo}
+                    alt={repeat ? "" : `${client.name} logo`}
+                    fill
+                    sizes="176px"
+                    // Lazy loading only starts once a plate slides into view, so it would arrive blank
+                    loading="eager"
+                    fetchPriority="low"
+                    className="object-contain"
+                  />
+                </div>
+              </div>
+              <h3 className="mt-5 text-sm font-bold text-[var(--espresso)] sm:text-base">{client.name}</h3>
+              <p className="mt-0.5 px-2 text-xs text-[var(--muted)] sm:text-sm">{client.subtitle}</p>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
 export default function TrustedByScene() {
+  const [paused, setPaused] = useState(false);
   return (
     <FieldScene
       id="trusted-by"
@@ -58,20 +94,12 @@ export default function TrustedByScene() {
       presence={1}
       className="py-16 sm:py-24 border-b border-slate-200/50"
       style={{
-        background: "linear-gradient(180deg, #FAFAFA 0%, #FFFFFF 100%)",
-        display: "flex",
-        alignItems: "center",
+        background: "#FFFFFF",
         position: "relative",
         overflow: "hidden",
       }}
       ariaLabel="Trusted by Leading Brands"
     >
-      {/* Subtle background flare */}
-      <div 
-        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-amber-500/5 blur-[120px] rounded-[100%] pointer-events-none"
-        aria-hidden="true"
-      />
-
       <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <Assemble
           as="div"
@@ -98,23 +126,22 @@ export default function TrustedByScene() {
             </em>
           </h2>
         </Assemble>
-
-        <Assemble delay={0.2} as="div" className="mx-auto w-full max-w-5xl">
-          <ClientCards clients={CLIENTS.slice(0, FEATURED)} />
-        </Assemble>
-
-        {CLIENTS.length > FEATURED && (
-          <details className="group mx-auto mt-8 w-full max-w-5xl">
-            <summary className="mx-auto flex min-h-11 w-fit cursor-pointer list-none items-center rounded-full border border-slate-300 bg-white px-6 text-sm font-semibold text-[var(--espresso)] transition-colors hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--amber)] [&::-webkit-details-marker]:hidden">
-              <span className="group-open:hidden">See all {CLIENTS.length} restaurants</span>
-              <span className="hidden group-open:inline">Show fewer</span>
-            </summary>
-            <div className="mt-8">
-              <ClientCards clients={CLIENTS.slice(FEATURED)} />
-            </div>
-          </details>
-        )}
       </div>
+
+      <Assemble delay={0.2} as="div" className="space-y-10">
+        {Array.from({ length: ROWS }, (_, row) => (
+          <Belt key={row} clients={CLIENTS.filter((_, i) => i % ROWS === row)} reverse={row % 2 === 1} paused={paused} />
+        ))}
+      </Assemble>
+
+      <button
+        type="button"
+        onClick={() => setPaused(!paused)}
+        aria-label={paused ? "Play the moving logos" : "Pause the moving logos"}
+        className="mx-auto mt-6 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--cream-light)] hover:text-[var(--espresso)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--amber)] motion-reduce:hidden"
+      >
+        {paused ? <Play className="h-4 w-4" aria-hidden="true" /> : <Pause className="h-4 w-4" aria-hidden="true" />}
+      </button>
     </FieldScene>
   );
 }
