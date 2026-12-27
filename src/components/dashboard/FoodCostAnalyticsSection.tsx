@@ -13,12 +13,12 @@ const INGREDIENT_SPEND = [
 
 export const FoodCostAnalyticsSection = memo(function FoodCostAnalyticsSection() {
   return (
-    <div className="rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-2xs space-y-4">
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+      <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <div>
-          <h3 className="text-base font-bold text-zinc-900 tracking-tight">Food Cost &amp; High Spend Ingredients</h3>
-          <p className="text-xs text-zinc-400 font-medium">Monthly raw ingredient spend visual breakdown</p>
+          <h3 className="text-base font-bold text-slate-900 tracking-tight">Food Cost &amp; High Spend Ingredients</h3>
+          <p className="text-xs text-slate-400 font-medium">Monthly raw ingredient spend visual breakdown</p>
         </div>
         <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl">
           Food Cost: 28.4% (Target: 27.5%)
@@ -26,14 +26,14 @@ export const FoodCostAnalyticsSection = memo(function FoodCostAnalyticsSection()
       </div>
 
       {/* Target Gauge Visual */}
-      <div className="p-4 bg-zinc-50 rounded-xl border border-zinc-200/80 space-y-2">
-        <div className="flex justify-between text-xs font-bold text-zinc-800">
+      <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80 space-y-2">
+        <div className="flex justify-between text-xs font-bold text-slate-800">
           <span>Target vs Actual COGS</span>
           <span>28.4% (+0.9% Variance)</span>
         </div>
-        <div className="h-3 w-full bg-zinc-200 rounded-full overflow-hidden relative">
+        <div className="h-3 w-full bg-slate-200 rounded-full overflow-hidden relative">
           <div className="h-full bg-emerald-500 rounded-full" style={{ width: "28.4%" }} />
-          <div className="absolute top-0 bottom-0 w-1 bg-zinc-900 z-10" style={{ left: "27.5%" }} title="Target 27.5%" />
+          <div className="absolute top-0 bottom-0 w-1 bg-slate-900 z-10" style={{ left: "27.5%" }} title="Target 27.5%" />
         </div>
       </div>
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTabsPill } from "@/lib/useTabsPill";
+import SkeletonCard from "@/components/ui/SkeletonCard";
 import React, { useMemo, useState } from "react";
 import {
   ComposedChart,
@@ -73,6 +75,7 @@ function ForecastTooltip({ active, payload }: { active?: boolean; payload?: { pa
 export default function SalesForecastChart({ outletId }: SalesForecastChartProps) {
   // 90 days shows the weekly pattern and the trend at a glance
   const [range, setRange] = useState<SalesForecastRange>("90d");
+  const rangeBarRef = useTabsPill(range);
   const { data, isLoading, isFetching } = useGetSalesForecastQuery({ outletId, range });
 
   const rows: ChartRow[] = useMemo(
@@ -146,15 +149,16 @@ export default function SalesForecastChart({ outletId }: SalesForecastChartProps
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-0.5 border border-slate-200/60">
+          <div ref={rangeBarRef} role="group" aria-label="Forecast range" className="relative flex items-center gap-1 rounded-xl bg-slate-100 p-0.5 border border-slate-200/60">
+            <span className="t-tabs-pill border border-slate-200 shadow-2xs" aria-hidden="true" />
             {RANGES.map((r) => (
               <button
                 key={r}
                 onClick={() => setRange(r)}
                 aria-pressed={range === r}
-                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                className={`relative z-[1] rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
                   range === r
-                    ? "bg-white text-slate-900 shadow-2xs border border-slate-200"
+                    ? "text-slate-900"
                     : "text-slate-500 hover:text-slate-900"
                 }`}
               >
@@ -187,9 +191,7 @@ export default function SalesForecastChart({ outletId }: SalesForecastChartProps
 
       <div className={`h-72 w-full transition-opacity ${isFetching && !isLoading ? "opacity-60" : ""}`}>
         {isLoading ? (
-          <div className="flex h-full w-full items-center justify-center">
-            <div className="h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
-          </div>
+          <SkeletonCard className="h-full" />
         ) : !hasSales ? (
           <div className="flex h-full w-full flex-col items-center justify-center text-center p-4">
             <LineChart className="h-10 w-10 text-slate-300 mb-2" />

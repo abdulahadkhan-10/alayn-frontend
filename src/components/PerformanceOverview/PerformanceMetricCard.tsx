@@ -17,11 +17,11 @@ export default function PerformanceMetricCard({
   note,
 }: PerformanceMetricCardProps) {
   return (
-    <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm flex flex-col justify-between transition-all hover:shadow-md">
+    <div className="rounded-xl border border-slate-100 bg-white p-6 shadow-sm flex flex-col justify-between transition-all hover:shadow-md">
       <div>
-        <h3 className="text-xs font-bold tracking-wider text-gray-500 uppercase">{title}</h3>
+        <h3 className="text-xs font-bold tracking-wider text-slate-500 uppercase">{title}</h3>
         <div className="mt-3 flex items-baseline gap-2">
-          <span className="text-3xl font-extrabold text-gray-900 tabular-nums">{value}</span>
+          <span className="text-3xl font-extrabold text-slate-900 tabular-nums">{value}</span>
           {trend && (
             <span
               className={cn(
@@ -30,7 +30,7 @@ export default function PerformanceMetricCard({
                   ? "text-emerald-600 bg-emerald-50"
                   : trendType === "negative"
                   ? "text-red-600 bg-red-50"
-                  : "text-gray-500 bg-gray-50"
+                  : "text-slate-500 bg-slate-50"
               )}
             >
               {trend}
@@ -38,7 +38,7 @@ export default function PerformanceMetricCard({
           )}
         </div>
       </div>
-      {note && <p className="mt-3 text-xs font-medium text-gray-400">{note}</p>}
+      {note && <p className="mt-3 text-xs font-medium text-slate-400">{note}</p>}
     </div>
   );
 }

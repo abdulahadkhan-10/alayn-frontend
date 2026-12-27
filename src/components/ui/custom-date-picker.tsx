@@ -64,10 +64,10 @@ export function CustomDatePicker({ value, onChange, minDate, maxDate }: CustomDa
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#D3232A] flex items-center justify-between bg-white hover:bg-gray-50 transition-colors cursor-pointer active:scale-[0.98]"
+        className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#D3232A] flex items-center justify-between bg-white hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98]"
       >
         <span>{value ? new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Select date'}</span>
-        <Calendar className="h-4 w-4 text-gray-400" />
+        <Calendar className="h-4 w-4 text-slate-400" />
       </button>
 
       <AnimatePresence>
@@ -89,21 +89,21 @@ export function CustomDatePicker({ value, onChange, minDate, maxDate }: CustomDa
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 8 }}
               transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-              className="relative z-10 p-5 bg-white rounded-3xl shadow-2xl border border-gray-200/50 w-[300px]"
+              className="relative z-10 p-5 bg-white rounded-3xl shadow-2xl border border-slate-200/50 w-[300px]"
             >
               <div className="flex items-center justify-between mb-5">
-                <button type="button" onClick={handlePrevMonth} className="p-1.5 hover:bg-gray-100 rounded-full transition-colors cursor-pointer text-gray-600 active:scale-95">
+                <button type="button" onClick={handlePrevMonth} className="p-1.5 hover:bg-slate-100 rounded-full transition-colors cursor-pointer text-slate-600 active:scale-95">
                   <ChevronLeft className="h-5 w-5" />
                 </button>
-                <span className="text-base font-bold text-gray-900">{monthNames[currentMonth]} {currentYear}</span>
-                <button type="button" onClick={handleNextMonth} className="p-1.5 hover:bg-gray-100 rounded-full transition-colors cursor-pointer text-gray-600 active:scale-95">
+                <span className="text-base font-bold text-slate-900">{monthNames[currentMonth]} {currentYear}</span>
+                <button type="button" onClick={handleNextMonth} className="p-1.5 hover:bg-slate-100 rounded-full transition-colors cursor-pointer text-slate-600 active:scale-95">
                   <ChevronRight className="h-5 w-5" />
                 </button>
               </div>
               
               <div className="grid grid-cols-7 gap-1 mb-3 text-center">
                 {dayNames.map(day => (
-                  <div key={day} className="text-[11px] font-bold text-gray-400 uppercase">{day}</div>
+                  <div key={day} className="text-[11px] font-bold text-slate-400 uppercase">{day}</div>
                 ))}
               </div>
               
@@ -128,10 +128,10 @@ export function CustomDatePicker({ value, onChange, minDate, maxDate }: CustomDa
                       onClick={() => !isDisabled && handleSelectDate(day)}
                       className={`h-9 w-9 rounded-full text-sm font-semibold flex items-center justify-center transition-all cursor-pointer ${
                         isDisabled
-                          ? 'text-gray-300 cursor-not-allowed opacity-50'
+                          ? 'text-slate-300 cursor-not-allowed opacity-50'
                           : isSelected 
                           ? 'bg-[#D3232A] text-white shadow-md scale-105' 
-                          : 'text-gray-700 hover:bg-red-50 hover:text-[#D3232A] active:scale-95'
+                          : 'text-slate-700 hover:bg-red-50 hover:text-[#D3232A] active:scale-95'
                       }`}
                     >
                       {day}

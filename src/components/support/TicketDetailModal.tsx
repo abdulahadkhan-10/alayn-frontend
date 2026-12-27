@@ -53,15 +53,15 @@ export default function TicketDetailModal({ ticket: ticketProp, isOpen, onClose,
 
   return (
     <div className={cn("t-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto", stateClass)}>
-      <div className={cn("t-modal w-full max-w-2xl bg-white rounded-xl shadow-xl overflow-hidden border border-gray-200 my-8 flex flex-col max-h-[90vh]", stateClass)}>
+      <div className={cn("t-modal w-full max-w-2xl bg-white rounded-xl shadow-xl overflow-hidden border border-slate-200 my-8 flex flex-col max-h-[90vh]", stateClass)}>
         {/* Modal Header */}
-        <div className="flex items-start justify-between px-6 py-4 border-b border-gray-200 bg-gray-50 shrink-0">
+        <div className="flex items-start justify-between px-6 py-4 border-b border-slate-200 bg-slate-50 shrink-0">
           <div className="flex items-start gap-3.5 min-w-0 pr-4">
             <div
               className={cn(
                 "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg p-2 text-sm font-semibold",
                 isStaffQuery
-                  ? "bg-purple-100 text-purple-800"
+                  ? "bg-blue-100 text-blue-800"
                   : "bg-amber-100 text-amber-800"
               )}
             >
@@ -73,7 +73,7 @@ export default function TicketDetailModal({ ticket: ticketProp, isOpen, onClose,
                   className={cn(
                     "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase",
                     isStaffQuery
-                      ? "bg-purple-100 text-purple-800"
+                      ? "bg-blue-100 text-blue-800"
                       : "bg-amber-100 text-amber-800"
                   )}
                 >
@@ -81,8 +81,8 @@ export default function TicketDetailModal({ ticket: ticketProp, isOpen, onClose,
                 </span>
 
                 {ticket.outlet && (
-                  <span className="inline-flex items-center gap-1 bg-gray-100 text-gray-700 text-xs px-2.5 py-0.5 rounded border border-gray-200 font-medium">
-                    <Building2 className="h-3.5 w-3.5 text-gray-400" />
+                  <span className="inline-flex items-center gap-1 bg-slate-100 text-slate-700 text-xs px-2.5 py-0.5 rounded border border-slate-200 font-medium">
+                    <Building2 className="h-3.5 w-3.5 text-slate-400" />
                     {ticket.outlet.name}
                   </span>
                 )}
@@ -100,14 +100,14 @@ export default function TicketDetailModal({ ticket: ticketProp, isOpen, onClose,
                 </span>
               </div>
 
-              <h2 className="text-base font-bold text-gray-900 leading-tight truncate">
+              <h2 className="text-base font-bold text-slate-900 leading-tight truncate">
                 {ticket.title}
               </h2>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 p-1 rounded-lg transition-colors cursor-pointer"
+            className="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition-colors cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -116,30 +116,30 @@ export default function TicketDetailModal({ ticket: ticketProp, isOpen, onClose,
         {/* Scrollable Content Body */}
         <div className="p-6 overflow-y-auto space-y-5">
           {/* Main Description Card */}
-          <div className="rounded-xl border border-gray-200 bg-gray-50/50 p-4 space-y-3">
-            <div className="flex items-center justify-between text-xs text-gray-500 font-medium">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3">
+            <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
               <span>Submitted Details</span>
               <span>{new Date(ticket.createdAt).toLocaleString()}</span>
             </div>
 
-            <p className="text-sm text-gray-900 whitespace-pre-wrap leading-relaxed">
+            <p className="text-sm text-slate-900 whitespace-pre-wrap leading-relaxed">
               {ticket.description}
             </p>
 
             {/* Staff Details if StaffQuery */}
             {isStaffQuery && staffQuery?.employee && (
-              <div className="pt-3 border-t border-gray-200 flex items-center justify-between text-xs">
+              <div className="pt-3 border-t border-slate-200 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
-                  <div className="h-7 w-7 rounded-full bg-purple-100 text-purple-800 flex items-center justify-center font-bold text-xs">
+                  <div className="h-7 w-7 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center font-bold text-xs">
                     {staffQuery.employee.name.charAt(0)}
                   </div>
                   <div>
-                    <span className="font-semibold text-gray-900">{staffQuery.employee.name}</span>
-                    <span className="text-gray-500 ml-2">({staffQuery.employee.role})</span>
+                    <span className="font-semibold text-slate-900">{staffQuery.employee.name}</span>
+                    <span className="text-slate-500 ml-2">({staffQuery.employee.role})</span>
                   </div>
                 </div>
                 {staffQuery.category && (
-                  <span className="rounded bg-white px-2.5 py-1 text-gray-700 font-medium border border-gray-200">
+                  <span className="rounded bg-white px-2.5 py-1 text-slate-700 font-medium border border-slate-200">
                     Category: {staffQuery.category}
                   </span>
                 )}
@@ -148,17 +148,17 @@ export default function TicketDetailModal({ ticket: ticketProp, isOpen, onClose,
 
             {/* Feedback Details if Feedback */}
             {!isStaffQuery && feedback && (
-              <div className="pt-3 border-t border-gray-200 flex items-center justify-between text-xs">
+              <div className="pt-3 border-t border-slate-200 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
                   <div className="flex items-center gap-1 text-amber-700 font-bold">
                     <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
                     <span>{feedback.rating} / 5 Rating</span>
                   </div>
                   {feedback.order?.orderNumber && (
-                    <span className="text-gray-500">| Order #{feedback.order.orderNumber}</span>
+                    <span className="text-slate-500">| Order #{feedback.order.orderNumber}</span>
                   )}
                 </div>
-                <span className="rounded bg-white px-2.5 py-1 text-gray-700 font-medium border border-gray-200">
+                <span className="rounded bg-white px-2.5 py-1 text-slate-700 font-medium border border-slate-200">
                   Source: {feedback.source}
                 </span>
               </div>
@@ -167,8 +167,8 @@ export default function TicketDetailModal({ ticket: ticketProp, isOpen, onClose,
 
           {/* Timeline History */}
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2.5 flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 text-gray-400" />
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2.5 flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5 text-slate-400" />
               Event Timeline & Comments
             </h3>
             <div className="space-y-2">
@@ -176,7 +176,7 @@ export default function TicketDetailModal({ ticket: ticketProp, isOpen, onClose,
                 ticket.histories.map((h) => (
                   <div
                     key={h.id}
-                    className="rounded-lg border border-gray-200 bg-white p-3 text-xs flex items-start justify-between gap-3 shadow-xs"
+                    className="rounded-lg border border-slate-200 bg-white p-3 text-xs flex items-start justify-between gap-3 shadow-xs"
                   >
                     <div>
                       <div className="flex items-center gap-2 font-medium">
@@ -184,30 +184,30 @@ export default function TicketDetailModal({ ticket: ticketProp, isOpen, onClose,
                           className={cn(
                             "px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase",
                             h.status === "RESOLVED" && "bg-emerald-100 text-emerald-800",
-                            h.status === "IN_PROGRESS" && "bg-purple-100 text-purple-800",
+                            h.status === "IN_PROGRESS" && "bg-blue-100 text-blue-800",
                             h.status === "OPEN" && "bg-amber-100 text-amber-800"
                           )}
                         >
                           {h.status}
                         </span>
-                        <span className="text-gray-800">{h.comment || "Status updated"}</span>
+                        <span className="text-slate-800">{h.comment || "Status updated"}</span>
                       </div>
                     </div>
-                    <span className="text-[11px] text-gray-500 shrink-0">
+                    <span className="text-[11px] text-slate-500 shrink-0">
                       {new Date(h.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
                 ))
               ) : (
-                <p className="text-xs text-gray-500 italic">No historical entries yet.</p>
+                <p className="text-xs text-slate-500 italic">No historical entries yet.</p>
               )}
             </div>
           </div>
 
           {/* Manage Form (For Manager / Business Owner) */}
           {canManage && ticket.status !== "RESOLVED" && (
-            <form onSubmit={handleStatusUpdate} className="pt-4 border-t border-gray-200 space-y-3">
-              <h3 className="text-sm font-bold text-gray-900">
+            <form onSubmit={handleStatusUpdate} className="pt-4 border-t border-slate-200 space-y-3">
+              <h3 className="text-sm font-bold text-slate-900">
                 Update Status & Post Response
               </h3>
 
@@ -225,7 +225,7 @@ export default function TicketDetailModal({ ticket: ticketProp, isOpen, onClose,
                     "flex items-center justify-center gap-2 rounded-lg border py-2.5 text-xs font-semibold transition-all cursor-pointer",
                     newStatus === "IN_PROGRESS"
                       ? "border-amber-300 bg-amber-50 text-amber-800 shadow-xs"
-                      : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
                   )}
                 >
                   <AlertCircle className="h-4 w-4" />
@@ -238,7 +238,7 @@ export default function TicketDetailModal({ ticket: ticketProp, isOpen, onClose,
                     "flex items-center justify-center gap-2 rounded-lg border py-2.5 text-xs font-semibold transition-all cursor-pointer",
                     newStatus === "RESOLVED"
                       ? "border-emerald-300 bg-emerald-50 text-emerald-800 shadow-xs"
-                      : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
                   )}
                 >
                   <CheckCircle2 className="h-4 w-4" />
@@ -251,7 +251,7 @@ export default function TicketDetailModal({ ticket: ticketProp, isOpen, onClose,
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
                 placeholder="Add a response comment or resolution note..."
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#D3232A]/20 focus:border-[#D3232A]"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D3232A]/20 focus:border-[#D3232A]"
               />
 
               <div className="flex justify-end gap-2">

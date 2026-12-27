@@ -21,23 +21,23 @@ const data = [
 
 export default function RevenueChart() {
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm flex-1 flex flex-col min-h-[400px]">
+    <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm flex-1 flex flex-col min-h-[400px]">
       <div className="flex flex-col sm:flex-row justify-between items-start mb-8 gap-6 sm:gap-0">
         <div>
-          <h3 className="text-lg font-bold text-gray-900">Revenue vs Forecast</h3>
-          <p className="text-sm text-gray-500">Daily trend across all 14 locations</p>
+          <h3 className="text-lg font-bold text-slate-900">Revenue vs Forecast</h3>
+          <p className="text-sm text-slate-500">Daily trend across all 14 locations</p>
         </div>
         <div className="flex gap-6 sm:gap-8 text-right">
           <div>
-            <div className="text-sm text-gray-500">Actual</div>
-            <div className="text-lg font-bold text-gray-900">284.6k</div>
+            <div className="text-sm text-slate-500">Actual</div>
+            <div className="text-lg font-bold text-slate-900">284.6k</div>
           </div>
           <div>
-            <div className="text-sm text-gray-500">Forecast</div>
-            <div className="text-lg font-bold text-gray-900">₹276.2k</div>
+            <div className="text-sm text-slate-500">Forecast</div>
+            <div className="text-lg font-bold text-slate-900">₹276.2k</div>
           </div>
           <div>
-            <div className="text-sm text-gray-500">Variance</div>
+            <div className="text-sm text-slate-500">Variance</div>
             <div className="text-lg font-bold text-emerald-500">+₹8.4k</div>
           </div>
         </div>

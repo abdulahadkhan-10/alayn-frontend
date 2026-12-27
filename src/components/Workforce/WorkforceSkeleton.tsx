@@ -13,7 +13,7 @@ export default function WorkforceSkeleton() {
           {[1, 2, 3, 4].map((idx) => (
             <div
               key={idx}
-              className="bg-white p-5 rounded-2xl border border-gray-100 shadow-xs space-y-3"
+              className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs space-y-3"
             >
               <div className="flex justify-between items-center">
                 <Skeleton width={90} height={14} borderRadius={4} />
@@ -26,7 +26,7 @@ export default function WorkforceSkeleton() {
         </div>
 
         {/* Action Controls & Search Filter Bar */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-xs flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4">
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-xs flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4">
           <div className="flex items-center gap-3 flex-1">
             <Skeleton height={42} borderRadius={10} className="w-full max-w-md" />
             <Skeleton width={100} height={42} borderRadius={10} />
@@ -38,8 +38,8 @@ export default function WorkforceSkeleton() {
         </div>
 
         {/* Staff Table Skeleton */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-xs overflow-hidden">
-          <div className="p-5 border-b border-gray-100 flex justify-between items-center">
+        <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+          <div className="p-5 border-b border-slate-100 flex justify-between items-center">
             <Skeleton width={160} height={20} borderRadius={6} />
             <Skeleton width={80} height={16} borderRadius={4} />
           </div>
@@ -48,7 +48,7 @@ export default function WorkforceSkeleton() {
             {[1, 2, 3, 4, 5, 6].map((row) => (
               <div
                 key={row}
-                className="flex items-center justify-between p-3.5 rounded-xl border border-gray-100 bg-gray-50/50 gap-4"
+                className="flex items-center justify-between p-3.5 rounded-xl border border-slate-100 bg-slate-50/50 gap-4"
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <Skeleton circle width={40} height={40} />

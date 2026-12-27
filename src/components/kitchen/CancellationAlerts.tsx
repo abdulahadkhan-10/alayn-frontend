@@ -77,9 +77,9 @@ function Countdown({ remainingSeconds, tone }: { remainingSeconds: number; tone:
   const label = `${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2, "0")}`;
 
   return (
-    <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 tabular-nums shrink-0" title="Clears automatically">
+    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 tabular-nums shrink-0" title="Clears automatically">
       <svg viewBox="0 0 24 24" className="h-5 w-5 -rotate-90" aria-hidden="true">
-        <circle cx="12" cy="12" r={radius} fill="none" strokeWidth="3" className="stroke-gray-200" />
+        <circle cx="12" cy="12" r={radius} fill="none" strokeWidth="3" className="stroke-slate-200" />
         <circle
           cx="12"
           cy="12"
@@ -102,7 +102,7 @@ function TicketHeading({ ticket, kotNo }: { ticket: KitchenTicket; kotNo?: numbe
   return (
     <div className="min-w-0">
       <p className="text-lg font-bold text-[#1B2A4A] leading-tight truncate">{ticket.appOrder ? appOrderLabel(ticket.appOrder) : table ? `Table ${table}` : "Counter"}</p>
-      <p className="text-xs text-gray-500 mt-0.5 tabular-nums" title={String(ticket.orderNo || ticket.orderNumber || "")}>
+      <p className="text-xs text-slate-500 mt-0.5 tabular-nums" title={String(ticket.orderNo || ticket.orderNumber || "")}>
         Order {shortOrderNo(ticket)}
         {kotNo && kotNo > 1 ? ` · KOT ${kotNo}` : ""}
       </p>
@@ -141,7 +141,7 @@ function AlertTray({
   return (
     <section
       role="alert"
-      className="relative overflow-hidden bg-white rounded-2xl border border-gray-200 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300"
+      className="relative overflow-hidden bg-white rounded-2xl border border-slate-200 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300"
     >
       <div className={`absolute inset-y-0 left-0 w-1.5 ${t.stripe}`} aria-hidden="true" />
       <header className="flex items-center justify-between gap-3 pl-6 pr-5 pt-4 pb-3">
@@ -151,7 +151,7 @@ function AlertTray({
           </span>
           <div className="min-w-0">
             <h3 className="text-base font-bold text-[#1B2A4A] leading-tight">{title}</h3>
-            <p className="text-xs text-gray-500 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               {count} {noun}
               {count === 1 ? "" : "s"} · clears automatically after 3 minutes
             </p>
@@ -166,7 +166,7 @@ function AlertTray({
   );
 }
 
-const cardClass = "bg-white rounded-xl border border-gray-200 p-4 flex flex-col gap-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)]";
+const cardClass = "bg-white rounded-xl border border-slate-200 p-4 flex flex-col gap-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)]";
 
 /* ── Whole orders cancelled ── */
 
@@ -186,24 +186,24 @@ export function CancelledOrdersTray({ entries, onAcknowledge }: { entries: Cance
             <Countdown remainingSeconds={remainingSeconds} tone="rose" />
           </div>
 
-          <div className="rounded-lg bg-gray-50 border border-gray-100 px-3 py-2">
+          <div className="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-600">Do not cook</p>
             {items.length === 0 ? (
-              <p className="py-1.5 text-sm text-gray-500">No items left on this order</p>
+              <p className="py-1.5 text-sm text-slate-500">No items left on this order</p>
             ) : (
-              <ul className="divide-y divide-gray-100">
+              <ul className="divide-y divide-slate-100">
                 {items.map((item, idx) => {
                   const mods = modifierNames(item);
                   return (
                     <li key={item.id || idx} className="flex items-start gap-3 py-1.5">
-                      <span className="shrink-0 h-6 min-w-8 px-1.5 rounded-md bg-white border border-gray-200 text-gray-700 text-xs font-bold flex items-center justify-center tabular-nums">
+                      <span className="shrink-0 h-6 min-w-8 px-1.5 rounded-md bg-white border border-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center tabular-nums">
                         {item.quantity}×
                       </span>
                       <div className="min-w-0 pt-0.5">
-                        <p className="text-sm font-semibold text-gray-800 line-through decoration-rose-500/60 decoration-2 truncate">
+                        <p className="text-sm font-semibold text-slate-800 line-through decoration-rose-500/60 decoration-2 truncate">
                           {itemName(item)}
                         </p>
-                        {mods.length > 0 && <p className="text-xs text-gray-500 truncate">{mods.join(", ")}</p>}
+                        {mods.length > 0 && <p className="text-xs text-slate-500 truncate">{mods.join(", ")}</p>}
                       </div>
                     </li>
                   );
@@ -241,19 +241,19 @@ export function CancelledItemsTray({ entries, onAcknowledge }: { entries: Cancel
               <Countdown remainingSeconds={remainingSeconds} tone="amber" />
             </div>
 
-            <div className="rounded-lg bg-gray-50 border border-gray-100 px-3 py-2.5 flex items-start gap-3">
+            <div className="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2.5 flex items-start gap-3">
               <span className="shrink-0 h-6 min-w-8 px-1.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center justify-center tabular-nums">
                 −{item.cancelledQuantity}
               </span>
               <div className="min-w-0 pt-0.5">
                 <p
-                  className={`text-sm font-semibold text-gray-800 truncate ${
+                  className={`text-sm font-semibold text-slate-800 truncate ${
                     isFullyRemoved ? "line-through decoration-rose-500/60 decoration-2" : ""
                   }`}
                 >
                   {itemName(item)}
                 </p>
-                {mods.length > 0 && <p className="text-xs text-gray-500 truncate">{mods.join(", ")}</p>}
+                {mods.length > 0 && <p className="text-xs text-slate-500 truncate">{mods.join(", ")}</p>}
               </div>
             </div>
 

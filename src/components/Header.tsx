@@ -64,12 +64,12 @@ export default function Header({ onMenuClick }: HeaderProps) {
   const isCaptiveOnboarding = mounted && isOwner && !isDemo && !branchesLoading && branches.length === 0;
 
   return (
-    <header className="flex h-16 shrink-0 items-center gap-x-4 border-b border-gray-200 bg-white px-4 shadow-sm sm:gap-x-6 sm:px-6 lg:px-8">
+    <header className="flex h-16 shrink-0 items-center gap-x-4 border-b border-slate-200 bg-white px-4 shadow-sm sm:gap-x-6 sm:px-6 lg:px-8">
       {/* Mobile Menu */}
       {!isCaptiveOnboarding && user?.role !== "SUPPLIER" && (
         <button
           type="button"
-          className="-m-2.5 p-2.5 text-gray-700 lg:hidden"
+          className="-m-2.5 p-2.5 text-slate-700 lg:hidden"
           onClick={onMenuClick}
         >
           <span className="sr-only">Open sidebar</span>
@@ -78,7 +78,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
       )}
 
       {!isCaptiveOnboarding && user?.role !== "SUPPLIER" && (
-        <div className="h-6 w-px bg-gray-900/10 lg:hidden" aria-hidden="true" />
+        <div className="h-6 w-px bg-slate-900/10 lg:hidden" aria-hidden="true" />
       )}
 
       <div className="flex flex-1 gap-x-4 self-stretch lg:gap-x-6">
@@ -128,7 +128,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
                     aria-label="Outlet"
                     value={activeBranch?.id || ""}
                     onChange={handleOutletChange}
-                    className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-bold text-gray-700 shadow-sm focus:border-[#D3232A] focus:outline-none focus:ring-1 focus:ring-[#D3232A] cursor-pointer"
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm focus:border-[#D3232A] focus:outline-none focus:ring-1 focus:ring-[#D3232A] cursor-pointer"
                   >
                     {branches.map((b) => (
                       <option key={b.id} value={b.id}>
@@ -163,7 +163,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
               <button
                 type="button"
                 onClick={() => setProfileDropdownOpen((prev) => !prev)}
-                className="-m-1.5 flex items-center gap-2 p-1.5 rounded-full hover:bg-gray-100 transition-colors"
+                className="-m-1.5 flex items-center gap-2 p-1.5 rounded-full hover:bg-slate-100 transition-colors"
                 id="user-menu-button"
               >
                 <div
@@ -172,17 +172,17 @@ export default function Header({ onMenuClick }: HeaderProps) {
                 >
                   {initial}
                 </div>
-                <ChevronDown className="h-3.5 w-3.5 text-gray-500" />
+                <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
               </button>
             )}
 
             {profileDropdownOpen && (
               <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white p-2 shadow-xl ring-1 ring-black/5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-                <div className="px-3 py-2 border-b border-gray-100 mb-1">
-                  <p className="text-xs font-bold text-gray-900 truncate" suppressHydrationWarning>
+                <div className="px-3 py-2 border-b border-slate-100 mb-1">
+                  <p className="text-xs font-bold text-slate-900 truncate" suppressHydrationWarning>
                     {mounted ? (user?.name || "Owner") : "Owner"}
                   </p>
-                  <p className="text-[11px] text-gray-400 font-medium truncate" suppressHydrationWarning>
+                  <p className="text-[11px] text-slate-400 font-medium truncate" suppressHydrationWarning>
                     {mounted ? (user?.email || "") : ""}
                   </p>
                   <span className="inline-block mt-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-[#D3232A]">
@@ -194,18 +194,18 @@ export default function Header({ onMenuClick }: HeaderProps) {
                   <Link
                     href="/supplier"
                     onClick={() => setProfileDropdownOpen(false)}
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-100 hover:text-gray-900 transition-colors"
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors"
                   >
-                    <Package className="h-4 w-4 text-gray-400" />
+                    <Package className="h-4 w-4 text-slate-400" />
                     Supplier Portal
                   </Link>
                 ) : (
                   <Link
                     href="/"
                     onClick={() => setProfileDropdownOpen(false)}
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-100 hover:text-gray-900 transition-colors"
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors"
                   >
-                    <Home className="h-4 w-4 text-gray-400" />
+                    <Home className="h-4 w-4 text-slate-400" />
                     Homepage
                   </Link>
                 )}
@@ -213,9 +213,9 @@ export default function Header({ onMenuClick }: HeaderProps) {
                 <Link
                   href="/profile"
                   onClick={() => setProfileDropdownOpen(false)}
-                  className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-100 hover:text-gray-900 transition-colors"
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors"
                 >
-                  <User className="h-4 w-4 text-gray-400" />
+                  <User className="h-4 w-4 text-slate-400" />
                   Profile
                 </Link>
 
@@ -223,14 +223,14 @@ export default function Header({ onMenuClick }: HeaderProps) {
                   <Link
                     href="/settings"
                     onClick={() => setProfileDropdownOpen(false)}
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-100 hover:text-gray-900 transition-colors"
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors"
                   >
-                    <Settings className="h-4 w-4 text-gray-400" />
+                    <Settings className="h-4 w-4 text-slate-400" />
                     Settings
                   </Link>
                 )}
 
-                <div className="my-1 border-t border-gray-100" />
+                <div className="my-1 border-t border-slate-100" />
 
                 <button
                   type="button"

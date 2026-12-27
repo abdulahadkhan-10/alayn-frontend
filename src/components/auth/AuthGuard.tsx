@@ -48,12 +48,12 @@ export default function AuthGuard({ children, allowOffline = false }: AuthGuardP
   const lastVerifiedAt = useAppSelector((s) => s.auth.lastVerifiedAt);
   const retryCount = useRef(0);
 
-  // 1. Ask the server on mount, and again whenever the last confirmation has gone stale
+  // 1. Ask the server on mount, and when moving to a page after the last confirmation has gone stale
   useEffect(() => {
     if (status === "unauthenticated") return;
     const stale = lastVerifiedAt === null || Date.now() - lastVerifiedAt > SESSION_FRESH_MS;
     if (stale) void dispatch(verifySession());
-  }, [status, lastVerifiedAt, dispatch]);
+  }, [status, lastVerifiedAt, pathname, dispatch]);
 
   // 2. A definite "signed out": go to /login and come back here afterwards
   useEffect(() => {

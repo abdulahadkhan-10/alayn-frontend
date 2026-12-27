@@ -15,7 +15,7 @@ export default function InsightsPanel() {
           <div className="flex items-start gap-3">
             <AlertTriangle className="h-5 w-5 text-red-400 shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm text-gray-200 leading-snug mb-3">
+              <p className="text-sm text-slate-200 leading-snug mb-3">
                 Labour cost at Manchester Deansgate projected to exceed target by 3.4%
               </p>
               <a href="#" className="text-sm font-medium text-emerald-400 flex items-center gap-1 group-hover:gap-2 transition-all">
@@ -30,7 +30,7 @@ export default function InsightsPanel() {
           <div className="flex items-start gap-3">
             <TrendingUp className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm text-gray-200 leading-snug mb-3">
+              <p className="text-sm text-slate-200 leading-snug mb-3">
                 Birmingham Bullring outperforming sales forecast by ₹4,280
               </p>
               <a href="#" className="text-sm font-medium text-emerald-400 flex items-center gap-1 group-hover:gap-2 transition-all">
@@ -45,7 +45,7 @@ export default function InsightsPanel() {
           <div className="flex items-start gap-3">
             <Info className="h-5 w-5 text-blue-400 shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm text-gray-200 leading-snug mb-3">
+              <p className="text-sm text-slate-200 leading-snug mb-3">
                 Inventory audit suggested for London Soho following high waste trends.
               </p>
               <a href="#" className="text-sm font-medium text-emerald-400 flex items-center gap-1 group-hover:gap-2 transition-all">

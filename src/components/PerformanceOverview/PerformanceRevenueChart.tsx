@@ -67,16 +67,16 @@ export default function PerformanceRevenueChart({
   const tabs = ["Overview", "By Location", "By Channel", "By Daypart"] as const;
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm flex-1 flex flex-col min-h-[400px]">
+    <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm flex-1 flex flex-col min-h-[400px]">
       {/* Header and Tabs */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <div>
-          <h3 className="text-lg font-bold text-gray-900">Revenue Trends</h3>
-          <p className="text-sm text-gray-500">Real-time tracking of sales volume across standard intervals</p>
+          <h3 className="text-lg font-bold text-slate-900">Revenue Trends</h3>
+          <p className="text-sm text-slate-500">Real-time tracking of sales volume across standard intervals</p>
         </div>
 
         {/* Styled Tab Bar Selector */}
-        <div ref={tabsBarRef} role="tablist" className="relative flex bg-gray-100 p-1.5 rounded-lg border border-gray-200">
+        <div ref={tabsBarRef} role="tablist" className="relative flex bg-slate-100 p-1.5 rounded-lg border border-slate-200">
           <span className="t-tabs-pill shadow-sm" aria-hidden="true" />
           {tabs.map((tab) => (
             <button
@@ -87,8 +87,8 @@ export default function PerformanceRevenueChart({
               className={cn(
                 "relative z-[1] px-4 py-1.5 rounded-md text-xs font-bold transition-colors",
                 activeTab === tab
-                  ? "text-gray-900"
-                  : "text-gray-500 hover:text-gray-900"
+                  ? "text-slate-900"
+                  : "text-slate-500 hover:text-slate-900"
               )}
             >
               {tab}

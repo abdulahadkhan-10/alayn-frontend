@@ -38,9 +38,10 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   // Hashed build files never change: serve from the cache, fetch and keep them the first time
+  // ignoreVary: they are sent with "Vary: Accept", so without it stylesheets never match their saved copy
   if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(
-      caches.match(request).then(
+      caches.match(request, { ignoreVary: true }).then(
         (hit) =>
           hit ||
           fetch(request).then((res) => {

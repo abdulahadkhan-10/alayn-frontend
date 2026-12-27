@@ -58,22 +58,22 @@ export const ExecutiveKpiGrid = memo(function ExecutiveKpiGrid({
             <div
               key={metric.id}
               onClick={() => setSelectedMetric(metric)}
-              className="group relative rounded-2xl bg-[#F8FAFC] p-1.5 ring-1 ring-zinc-950/5 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer"
+              className="group relative rounded-2xl bg-[#F8FAFC] p-1.5 ring-1 ring-slate-950/5 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer"
             >
-              <div className="rounded-xl bg-white p-5 h-full flex flex-col justify-between border border-zinc-200/60 transition-colors group-hover:border-zinc-300 space-y-4">
+              <div className="rounded-xl bg-white p-5 h-full flex flex-col justify-between border border-slate-200/60 transition-colors group-hover:border-slate-300 space-y-4">
                 
                 {/* Header Row: Icon, Title & Tooltip */}
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="h-10 w-10 rounded-xl bg-zinc-50 border border-zinc-200/80 flex items-center justify-center text-[#1B2A4A] shrink-0 group-hover:bg-zinc-100 transition-colors">
+                    <div className="h-10 w-10 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center text-[#1B2A4A] shrink-0 group-hover:bg-slate-100 transition-colors">
                       <IconComp className="h-5 w-5 text-[#1B2A4A]" />
                     </div>
                     <div className="min-w-0">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500 truncate" title={metric.title}>
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 truncate" title={metric.title}>
                         {metric.title}
                       </h3>
-                      <p className="text-[11px] text-zinc-400 font-medium truncate">
-                        Prev: <strong className="text-zinc-600 font-semibold">{metric.prevPeriodValue}</strong>
+                      <p className="text-[11px] text-slate-400 font-medium truncate">
+                        Prev: <strong className="text-slate-600 font-semibold">{metric.prevPeriodValue}</strong>
                       </p>
                     </div>
                   </div>
@@ -82,7 +82,7 @@ export const ExecutiveKpiGrid = memo(function ExecutiveKpiGrid({
                     className="relative group/tooltip shrink-0"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <HelpCircle className="h-4 w-4 text-zinc-300 hover:text-zinc-500 transition-colors" />
+                    <HelpCircle className="h-4 w-4 text-slate-300 hover:text-slate-500 transition-colors" />
                     <div className="absolute right-0 top-6 hidden group-hover/tooltip:block w-52 p-3 bg-[#1B2A4A] text-white text-[11px] rounded-xl shadow-xl z-30 pointer-events-none leading-relaxed">
                       {metric.tooltip}
                     </div>
@@ -108,7 +108,7 @@ export const ExecutiveKpiGrid = memo(function ExecutiveKpiGrid({
                 </div>
 
                 {/* Bottom Row: Inline Sparkline Bar Stack & Insight */}
-                <div className="pt-3 border-t border-zinc-100 space-y-2">
+                <div className="pt-3 border-t border-slate-100 space-y-2">
                   <div className="flex items-center justify-between gap-3">
                     <div className="h-4 w-28 flex items-end gap-1">
                       {metric.sparkline.map((val, i) => {
@@ -126,12 +126,12 @@ export const ExecutiveKpiGrid = memo(function ExecutiveKpiGrid({
                       })}
                     </div>
 
-                    <span className="text-[11px] font-semibold text-zinc-400 group-hover:text-[#1B2A4A] flex items-center gap-0.5 transition-colors shrink-0">
+                    <span className="text-[11px] font-semibold text-slate-400 group-hover:text-[#1B2A4A] flex items-center gap-0.5 transition-colors shrink-0">
                       Details <ArrowUpRight className="h-3.5 w-3.5" />
                     </span>
                   </div>
 
-                  <p className="text-[11px] text-zinc-500 font-medium leading-tight truncate">
+                  <p className="text-[11px] text-slate-500 font-medium leading-tight truncate">
                     {metric.insightSentence}
                   </p>
                 </div>

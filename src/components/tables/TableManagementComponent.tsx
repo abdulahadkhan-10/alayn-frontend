@@ -19,7 +19,6 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { skipToken } from "@reduxjs/toolkit/query/react";
-import DashboardLayout from "../layout/DashboardLayout";
 import PageHeader from "@/components/common/PageHeader";
 import { useBranch } from "@/lib/BranchContext";
 import { useGetEmployeesQuery } from "@/redux/slices/employeeApiSlice";
@@ -451,7 +450,7 @@ export default function TableManagementComponent() {
   };
 
   return (
-    <DashboardLayout>
+    <>
       <div className="max-w-[1500px] mx-auto space-y-6 text-[#1B2A4A]">
         {/* Header */}
         <PageHeader
@@ -517,7 +516,7 @@ export default function TableManagementComponent() {
           </div>
 
           <div ref={filterBarRef} role="group" aria-label="Table status" className="relative flex bg-slate-100/50 backdrop-blur-md p-1 rounded-[14px] border border-black/5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] shrink-0 overflow-x-auto scrollbar-none w-full md:w-auto">
-            <span className="t-tabs-pill t-tabs-glide shadow-sm" aria-hidden="true" />
+            <span className="t-tabs-pill shadow-sm" aria-hidden="true" />
             {(["ALL", "AVAILABLE", "OCCUPIED"] as FilterType[]).map((f) => (
               <button
                 key={f}
@@ -538,7 +537,7 @@ export default function TableManagementComponent() {
 
         {/* Tables Grid Grouped By Outlet */}
         {loading ? (
-          <SkeletonTheme baseColor="#f3f4f6" highlightColor="#e5e7eb">
+          <SkeletonTheme baseColor="#E2E8F0" highlightColor="#F8FAFC">
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => (
                 <div key={i} className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
@@ -1038,6 +1037,6 @@ export default function TableManagementComponent() {
           </div>
         )}
       </div>
-    </DashboardLayout>
+    </>
   );
 }

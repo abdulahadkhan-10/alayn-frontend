@@ -112,10 +112,10 @@ export function CustomTimePicker({ value, onChange, placeholder = 'Select time' 
             setMode('hours');
           }
         }}
-        className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#D3232A] flex items-center justify-between bg-white hover:bg-gray-50 transition-colors cursor-pointer active:scale-[0.98]"
+        className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#D3232A] flex items-center justify-between bg-white hover:bg-slate-50 transition-colors cursor-pointer active:scale-[0.98]"
       >
         <span>{value || placeholder}</span>
-        <Clock className="h-4 w-4 text-gray-400" />
+        <Clock className="h-4 w-4 text-slate-400" />
       </button>
 
       <AnimatePresence>
@@ -136,39 +136,39 @@ export function CustomTimePicker({ value, onChange, placeholder = 'Select time' 
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 10 }}
               transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-              className="relative z-10 p-5 bg-white rounded-[2rem] shadow-2xl border border-gray-200 w-[260px] flex flex-col items-center gap-5"
+              className="relative z-10 p-5 bg-white rounded-[2rem] shadow-2xl border border-slate-200 w-[260px] flex flex-col items-center gap-5"
             >
               {/* Header / Digital Readout */}
               <div className="w-full flex items-center justify-between px-2">
-                <div className="flex text-4xl font-bold text-gray-800 tracking-tighter">
+                <div className="flex text-4xl font-bold text-slate-800 tracking-tighter">
                   <button
                     type="button"
                     onClick={() => setMode('hours')}
-                    className={`transition-colors cursor-pointer rounded-lg px-1 ${mode === 'hours' ? 'text-[#D3232A] bg-red-50' : 'text-gray-400 hover:text-gray-600 hover:bg-gray-50'}`}
+                    className={`transition-colors cursor-pointer rounded-lg px-1 ${mode === 'hours' ? 'text-[#D3232A] bg-red-50' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'}`}
                   >
                     {String(displayHour12).padStart(2, '0')}
                   </button>
-                  <span className="mx-0.5 text-gray-400 flex items-center pb-1">:</span>
+                  <span className="mx-0.5 text-slate-400 flex items-center pb-1">:</span>
                   <button
                     type="button"
                     onClick={() => setMode('minutes')}
-                    className={`transition-colors cursor-pointer rounded-lg px-1 ${mode === 'minutes' ? 'text-[#D3232A] bg-red-50' : 'text-gray-400 hover:text-gray-600 hover:bg-gray-50'}`}
+                    className={`transition-colors cursor-pointer rounded-lg px-1 ${mode === 'minutes' ? 'text-[#D3232A] bg-red-50' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'}`}
                   >
                     {mStr}
                   </button>
                 </div>
-                <div className="flex flex-col text-[10px] font-bold border border-gray-200 rounded-lg overflow-hidden shadow-xs shrink-0">
+                <div className="flex flex-col text-[10px] font-bold border border-slate-200 rounded-lg overflow-hidden shadow-xs shrink-0">
                   <button
                     type="button"
                     onClick={() => setAMPM(false)}
-                    className={`px-2.5 py-1.5 cursor-pointer transition-colors ${!isPM ? 'bg-[#D3232A] text-white' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'}`}
+                    className={`px-2.5 py-1.5 cursor-pointer transition-colors ${!isPM ? 'bg-[#D3232A] text-white' : 'bg-slate-50 text-slate-500 hover:bg-slate-100'}`}
                   >
                     AM
                   </button>
                   <button
                     type="button"
                     onClick={() => setAMPM(true)}
-                    className={`px-2.5 py-1.5 cursor-pointer transition-colors ${isPM ? 'bg-[#D3232A] text-white' : 'bg-gray-50 text-gray-500 hover:bg-gray-100 border-t border-gray-200'}`}
+                    className={`px-2.5 py-1.5 cursor-pointer transition-colors ${isPM ? 'bg-[#D3232A] text-white' : 'bg-slate-50 text-slate-500 hover:bg-slate-100 border-t border-slate-200'}`}
                   >
                     PM
                   </button>
@@ -176,7 +176,7 @@ export function CustomTimePicker({ value, onChange, placeholder = 'Select time' 
               </div>
 
               {/* Clock Face */}
-              <div className="relative bg-gray-50 rounded-full flex items-center justify-center shadow-inner" style={{ width: R * 2, height: R * 2 }}>
+              <div className="relative bg-slate-50 rounded-full flex items-center justify-center shadow-inner" style={{ width: R * 2, height: R * 2 }}>
                 {/* Center Dot */}
                 <div className="absolute w-2 h-2 bg-[#D3232A] rounded-full z-30" />
                 
@@ -210,7 +210,7 @@ export function CustomTimePicker({ value, onChange, placeholder = 'Select time' 
                           key={val}
                           onClick={() => mode === 'hours' ? handleHourSelect(val) : handleMinuteSelect(val)}
                           className={`absolute flex items-center justify-center w-8 h-8 -ml-4 -mt-4 rounded-full text-[13px] font-bold transition-colors cursor-pointer z-20 ${
-                            isSelected ? 'text-white' : 'text-gray-700 hover:bg-gray-200/60 hover:text-gray-900'
+                            isSelected ? 'text-white' : 'text-slate-700 hover:bg-slate-200/60 hover:text-slate-900'
                           }`}
                           style={{ left: x, top: y }}
                         >
@@ -227,7 +227,7 @@ export function CustomTimePicker({ value, onChange, placeholder = 'Select time' 
                 <button 
                     type="button" 
                     onClick={() => { if (value) setTempTime(value); setIsOpen(false); }} 
-                    className="text-xs font-bold text-gray-500 px-3 py-1.5 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+                    className="text-xs font-bold text-slate-500 px-3 py-1.5 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                 >
                     Cancel
                 </button>

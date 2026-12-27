@@ -107,20 +107,20 @@ export default function AddItemModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-item-title"
-      className="w-full max-w-3xl rounded-2xl bg-white shadow-2xl border border-zinc-200 overflow-hidden"
+      className="w-full max-w-3xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden"
     >
       {/* ── Header ── */}
-      <div className="flex items-center justify-between px-7 py-5 border-b border-zinc-100 bg-white">
+      <div className="flex items-center justify-between px-7 py-5 border-b border-slate-100 bg-white">
         <div>
-          <h2 id="add-item-title" className="text-lg font-semibold text-zinc-900 tracking-tight">
+          <h2 id="add-item-title" className="text-lg font-semibold text-slate-900 tracking-tight">
             Add Inventory Item
           </h2>
-          <p className="text-xs text-zinc-400 mt-0.5">Specify item details to track stock levels</p>
+          <p className="text-xs text-slate-400 mt-0.5">Specify item details to track stock levels</p>
         </div>
         <button
           onClick={onClose}
           aria-label="Close dialog"
-          className="h-8 w-8 flex items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 transition-colors"
+          className="h-8 w-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
         >
           <X className="h-4 w-4" />
         </button>
@@ -142,7 +142,7 @@ export default function AddItemModal({
 
             {/* Item Name */}
             <div>
-              <label htmlFor="item-name" className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 mb-1.5">
+              <label htmlFor="item-name" className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                 Item Name *
               </label>
               <input
@@ -151,7 +151,7 @@ export default function AddItemModal({
                 required
                 type="text"
                 placeholder="e.g. Fresh Milk, Espresso Beans"
-                className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-xs text-zinc-900 focus:border-zinc-800 focus:outline-none shadow-xs"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900 focus:border-slate-800 focus:outline-none shadow-xs"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
@@ -160,13 +160,13 @@ export default function AddItemModal({
             {/* Branch / Outlet */}
             {realOutlets.length > 1 ? (
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 mb-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                   Branch
                 </label>
                 <select
                   value={selectedOutletId}
                   onChange={(e) => setSelectedOutletId(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-xs font-medium text-zinc-900 bg-white focus:border-zinc-800 focus:outline-none shadow-xs"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-medium text-slate-900 bg-white focus:border-slate-800 focus:outline-none shadow-xs"
                 >
                   {realOutlets.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -177,7 +177,7 @@ export default function AddItemModal({
               </div>
             ) : (
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 mb-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                   Category *
                 </label>
                 <select
@@ -185,7 +185,7 @@ export default function AddItemModal({
                   required
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-xs font-medium text-zinc-900 bg-white focus:border-zinc-800 focus:outline-none shadow-xs"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-medium text-slate-900 bg-white focus:border-slate-800 focus:outline-none shadow-xs"
                 >
                   {COMMON_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
@@ -199,7 +199,7 @@ export default function AddItemModal({
             {/* Category (if branch was rendered in column 2) */}
             {realOutlets.length > 1 && (
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 mb-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                   Category *
                 </label>
                 <select
@@ -207,7 +207,7 @@ export default function AddItemModal({
                   required
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-xs font-medium text-zinc-900 bg-white focus:border-zinc-800 focus:outline-none shadow-xs"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-medium text-slate-900 bg-white focus:border-slate-800 focus:outline-none shadow-xs"
                 >
                   {COMMON_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
@@ -220,7 +220,7 @@ export default function AddItemModal({
 
             {/* Unit Measurement */}
             <div>
-              <label htmlFor="item-unit" className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 mb-1.5">
+              <label htmlFor="item-unit" className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                 Measurement Unit *
               </label>
               <select
@@ -228,7 +228,7 @@ export default function AddItemModal({
                 required
                 value={unit}
                 onChange={(e) => setUnit(e.target.value)}
-                className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-xs font-medium text-zinc-900 bg-white focus:border-zinc-800 focus:outline-none shadow-xs"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-medium text-slate-900 bg-white focus:border-slate-800 focus:outline-none shadow-xs"
               >
                 {STANDARD_UNITS.map((u) => (
                   <option key={u.value} value={u.value}>
@@ -240,7 +240,7 @@ export default function AddItemModal({
 
             {/* Current Quantity */}
             <div>
-              <label htmlFor="item-qty" className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 mb-1.5">
+              <label htmlFor="item-qty" className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                 Initial Stock Quantity
               </label>
               <NumberInput
@@ -248,7 +248,7 @@ export default function AddItemModal({
                 allowEmpty
                 min={0}
                 placeholder="0"
-                className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-xs font-semibold text-zinc-900 focus:border-zinc-800 focus:outline-none shadow-xs"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold text-slate-900 focus:border-slate-800 focus:outline-none shadow-xs"
                 value={currentQty}
                 onChange={setCurrentQty}
               />
@@ -256,7 +256,7 @@ export default function AddItemModal({
 
             {/* Low Stock Threshold */}
             <div>
-              <label htmlFor="item-notify" className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 mb-1.5">
+              <label htmlFor="item-notify" className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                 Reorder Threshold
               </label>
               <NumberInput
@@ -264,7 +264,7 @@ export default function AddItemModal({
                 allowEmpty
                 min={0}
                 placeholder="5"
-                className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-xs font-semibold text-zinc-900 focus:border-zinc-800 focus:outline-none shadow-xs"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold text-slate-900 focus:border-slate-800 focus:outline-none shadow-xs"
                 value={notifyBelow}
                 onChange={setNotifyBelow}
               />
@@ -272,7 +272,7 @@ export default function AddItemModal({
 
             {/* Unit Cost */}
             <div>
-              <label htmlFor="item-cost" className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 mb-1.5">
+              <label htmlFor="item-cost" className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                 Estimated Unit Cost (₹)
               </label>
               <input
@@ -281,7 +281,7 @@ export default function AddItemModal({
                 min="0"
                 step="0.01"
                 placeholder="0.00"
-                className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-xs font-semibold text-zinc-900 focus:border-zinc-800 focus:outline-none shadow-xs"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold text-slate-900 focus:border-slate-800 focus:outline-none shadow-xs"
                 value={costText}
                 onChange={(e) => setCostText(e.target.value)}
               />
@@ -289,14 +289,14 @@ export default function AddItemModal({
 
             {/* Storage / Notes */}
             <div className="sm:col-span-2">
-              <label htmlFor="item-notes" className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 mb-1.5">
+              <label htmlFor="item-notes" className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                 Notes &amp; Location
               </label>
               <input
                 id="item-notes"
                 type="text"
                 placeholder="Storage shelf, brand preference, or vendor notes…"
-                className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-xs font-medium text-zinc-900 focus:border-zinc-800 focus:outline-none shadow-xs"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-medium text-slate-900 focus:border-slate-800 focus:outline-none shadow-xs"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
@@ -306,11 +306,11 @@ export default function AddItemModal({
         </div>
 
         {/* ── Footer ── */}
-        <div className="px-7 py-4 bg-zinc-50 border-t border-zinc-200 flex items-center justify-end gap-3 shrink-0">
+        <div className="px-7 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-3 shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-zinc-200 bg-white px-5 py-2.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 transition-colors"
+            className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 transition-colors"
           >
             Cancel
           </button>

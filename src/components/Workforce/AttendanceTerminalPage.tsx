@@ -1,8 +1,8 @@
 "use client";
 
+import PageHeader from "@/components/common/PageHeader";
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import DashboardLayout from "../layout/DashboardLayout";
 import { useAppSelector } from "@/redux/store/hooks";
 import { clockInWithConfirmation, getApiErrorMessage } from "@/lib/attendance";
 import WorkforceHeaderNav from "./WorkforceHeaderNav";
@@ -21,7 +21,6 @@ import {
   UserCheck,
   CheckCircle2,
   AlertCircle,
-  Monitor,
 } from "lucide-react";
 
 const DEMO_LOGS = [
@@ -188,20 +187,13 @@ export default function AttendanceTerminalPage() {
   }
 
   return (
-    <DashboardLayout>
+    <>
       <div className="space-y-6">
         {/* Header Title */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Attendance Terminal (Kiosk)</h1>
-            <p className="text-sm text-gray-500">
-              Digital tablet terminal for store employees to punch clock-in & clock-out.
-            </p>
-          </div>
-          <div className="flex items-center gap-2 text-xs font-semibold px-3 py-1.5 bg-emerald-100 text-emerald-800 rounded-full w-fit">
-            <Monitor className="h-4 w-4" /> Tablet Kiosk Mode Active
-          </div>
-        </div>
+        <PageHeader
+          title="Attendance Terminal (Kiosk)"
+          subtitle="Staff clock in and out here on a shared tablet."
+        />
 
         {/* Navigation Tabs */}
         <WorkforceHeaderNav />
@@ -307,18 +299,18 @@ export default function AttendanceTerminalPage() {
         </div>
 
         {/* Live Today Attendance Log Table */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
-              <h2 className="text-lg font-bold text-gray-900">Today's Attendance Logs</h2>
-              <p className="text-xs text-gray-500">Live punch records for current business shift.</p>
+              <h2 className="text-lg font-bold text-slate-900">Today's Attendance Logs</h2>
+              <p className="text-xs text-slate-500">Live punch records for current business shift.</p>
             </div>
-            <Clock className="h-5 w-5 text-gray-400" />
+            <Clock className="h-5 w-5 text-slate-400" />
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-gray-600">
-              <thead className="bg-gray-50 text-gray-700 uppercase text-xs tracking-wider border-b border-gray-200">
+            <table className="w-full text-left text-sm text-slate-600">
+              <thead className="bg-slate-50 text-slate-700 uppercase text-xs tracking-wider border-b border-slate-200">
                 <tr>
                   <th className="px-6 py-3 font-semibold">Employee</th>
                   <th className="px-6 py-3 font-semibold">Check-In Time</th>
@@ -326,10 +318,10 @@ export default function AttendanceTerminalPage() {
                   <th className="px-6 py-3 font-semibold">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200">
+              <tbody className="divide-y divide-slate-200">
                 {isLogsLoading ? (
                   <tr>
-                    <td colSpan={4} className="px-6 py-8 text-center text-gray-500">
+                    <td colSpan={4} className="px-6 py-8 text-center text-slate-500">
                       <SkeletonTheme baseColor="#E2E8F0" highlightColor="#F8FAFC">
                         <div className="space-y-3 text-left">
                           {[1, 2, 3].map((idx) => (
@@ -346,14 +338,14 @@ export default function AttendanceTerminalPage() {
                   </tr>
                 ) : logs.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-6 py-8 text-center text-gray-500">
+                    <td colSpan={4} className="px-6 py-8 text-center text-slate-500">
                       No attendance punches recorded today yet.
                     </td>
                   </tr>
                 ) : (
                   logs.map((log: any) => (
-                    <tr key={log.id} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="px-6 py-4 font-medium text-gray-900">
+                    <tr key={log.id} className="hover:bg-slate-50/50 transition-colors">
+                      <td className="px-6 py-4 font-medium text-slate-900">
                         {log.employee?.name || "Staff Member"}
                       </td>
                       <td className="px-6 py-4 text-emerald-600 font-medium">
@@ -362,7 +354,7 @@ export default function AttendanceTerminalPage() {
                           minute: "2-digit",
                         })}
                       </td>
-                      <td className="px-6 py-4 text-gray-600 font-medium">
+                      <td className="px-6 py-4 text-slate-600 font-medium">
                         {log.checkOutTime
                           ? new Date(log.checkOutTime).toLocaleTimeString("en-IN", {
                               hour: "2-digit",
@@ -374,7 +366,7 @@ export default function AttendanceTerminalPage() {
                         <span
                           className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                             log.checkOutTime
-                              ? "bg-gray-100 text-gray-800"
+                              ? "bg-slate-100 text-slate-800"
                               : "bg-emerald-100 text-emerald-800 animate-pulse"
                           }`}
                         >
@@ -389,6 +381,6 @@ export default function AttendanceTerminalPage() {
           </div>
         </div>
       </div>
-    </DashboardLayout>
+    </>
   );
 }

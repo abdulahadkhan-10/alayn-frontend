@@ -1,5 +1,6 @@
 "use client";
 
+import SkeletonCard from "@/components/ui/SkeletonCard";
 import React from "react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Gauge } from "lucide-react";
@@ -45,7 +46,7 @@ export default function TodayPaceCard({ outletId }: TodayPaceCardProps) {
 
   const shell = "lg:col-span-8 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 flex flex-col gap-4";
 
-  if (isLoading) return <div className={`${shell} h-[340px] animate-pulse`} aria-hidden="true" />;
+  if (isLoading) return <SkeletonCard className="h-[340px]" />;
   if (isError || !data) {
     return (
       <section className={shell}>

@@ -1,5 +1,6 @@
 "use client";
 
+import SkeletonCard from "@/components/ui/SkeletonCard";
 import React from "react";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, ChevronRight } from "lucide-react";
@@ -17,7 +18,7 @@ export default function NeedsAttentionCard({ outletId }: NeedsAttentionCardProps
   const { data: items, isLoading, isError } = useGetAttentionQuery({ outletId });
 
   if (isLoading) {
-    return <div className="h-16 rounded-2xl border border-slate-200/80 bg-white animate-pulse" aria-hidden="true" />;
+    return <SkeletonCard className="h-16" />;
   }
   // If the check itself fails, say nothing rather than a false "all good"
   if (isError || !items) return null;

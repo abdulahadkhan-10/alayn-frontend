@@ -144,7 +144,6 @@
    Only the pill is used; each tab bar keeps its own Tailwind styling. */
 
 :root {
-  --tabs-dur: 250ms;
   --tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --tabs-pill-bg: #ffffff;
 }
@@ -160,20 +159,14 @@
   height: 30px;
   background: var(--tabs-pill-bg);
   border-radius: 48px;
-  transition:
-    left  var(--tabs-dur) var(--tabs-ease),
-    right var(--tabs-dur) var(--tabs-ease);
-  z-index: 0;
-  pointer-events: none;
-}
-
-/* Glide: the front edge leaves first and the back edge catches up. */
-.t-tabs-glide {
+  /* Glide: the front edge leaves first and the back edge catches up */
   --lead: 240ms var(--tabs-ease);
   --trail: 420ms cubic-bezier(0.6, 0, 0.2, 1);
   transition: left var(--trail), right var(--lead), top var(--lead);
+  z-index: 0;
+  pointer-events: none;
 }
-.t-tabs-glide[data-dir="left"] {
+.t-tabs-pill[data-dir="left"] {
   transition: left var(--lead), right var(--trail), top var(--lead);
 }
 

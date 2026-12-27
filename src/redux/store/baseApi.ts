@@ -34,8 +34,8 @@ const isAuthEndpoint = (url: string) => /\/auth\/(login|logout|refresh|register|
 type SessionDecision = "authenticated" | "unauthenticated" | "unavailable";
 
 /**
- * Data requests must not leave the browser until the server has said who is signed in. Pages run
- * their data hooks in the same component that renders <AuthGuard>, so without this a page load
+ * Data requests must not leave the browser until the server has said who is signed in. Some
+ * pages and providers run data hooks above <AuthGuard>, so without this a page load
  * would fire requests (with nobody confirmed, even with placeholder demo outlets) before the guard
  * had decided anything.
  *

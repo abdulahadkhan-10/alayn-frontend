@@ -32,7 +32,7 @@ export default function DashboardSkeleton() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
             {[1, 2, 3, 4, 5].map((idx) => (
-              <div key={idx} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-xs space-y-3">
+              <div key={idx} className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs space-y-3">
                 <div className="flex justify-between items-center">
                   <Skeleton width={80} height={14} borderRadius={4} />
                   <Skeleton width={40} height={16} borderRadius={4} />
@@ -46,7 +46,7 @@ export default function DashboardSkeleton() {
 
         {/* Forecast Charts Skeleton Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-xs space-y-4">
+          <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-xs space-y-4">
             <div className="flex justify-between items-center">
               <Skeleton width={180} height={20} borderRadius={6} />
               <Skeleton width={80} height={28} borderRadius={8} />
@@ -54,7 +54,7 @@ export default function DashboardSkeleton() {
             <Skeleton height={240} borderRadius={12} />
           </div>
 
-          <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-xs space-y-4">
+          <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-xs space-y-4">
             <div className="flex justify-between items-center">
               <Skeleton width={180} height={20} borderRadius={6} />
               <Skeleton width={80} height={28} borderRadius={8} />
@@ -64,11 +64,11 @@ export default function DashboardSkeleton() {
         </div>
 
         {/* Operational Insights Skeleton */}
-        <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-xs space-y-4">
+        <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-xs space-y-4">
           <Skeleton width={200} height={20} borderRadius={6} />
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {[1, 2, 3].map((idx) => (
-              <div key={idx} className="bg-gray-50 p-4 rounded-xl border border-gray-200/70 space-y-2">
+              <div key={idx} className="bg-slate-50 p-4 rounded-xl border border-slate-200/70 space-y-2">
                 <Skeleton width={140} height={16} borderRadius={4} />
                 <Skeleton count={2} height={12} borderRadius={4} />
               </div>

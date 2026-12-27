@@ -1,5 +1,6 @@
 "use client";
 
+import { useTabsPill } from "@/lib/useTabsPill";
 import React, { useState, useMemo } from "react";
 import {
   Tag,
@@ -59,6 +60,7 @@ export default function CouponsSettingsTab() {
   const [code, setCode] = useState("");
   const [description, setDescription] = useState("");
   const [discountType, setDiscountType] = useState<"PERCENTAGE" | "FIXED_AMOUNT">("PERCENTAGE");
+  const typeBarRef = useTabsPill(discountType);
   const [discountValue, setDiscountValue] = useState<string>("");
   const [minOrderAmount, setMinOrderAmount] = useState<string>("");
   const [maxDiscountAmount, setMaxDiscountAmount] = useState<string>("");
@@ -182,9 +184,9 @@ export default function CouponsSettingsTab() {
     <div className="space-y-6">
       {/* Header & Stats Banner */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white border border-gray-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between">
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Coupons</p>
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Coupons</p>
             <h3 className="text-2xl font-black text-[#1B2A4A] mt-1">{stats.total}</h3>
           </div>
           <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
@@ -192,9 +194,9 @@ export default function CouponsSettingsTab() {
           </div>
         </div>
 
-        <div className="bg-white border border-gray-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between">
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Active Offers</p>
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Offers</p>
             <h3 className="text-2xl font-black text-emerald-700 mt-1">{stats.active}</h3>
           </div>
           <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
@@ -202,9 +204,9 @@ export default function CouponsSettingsTab() {
           </div>
         </div>
 
-        <div className="bg-white border border-gray-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between">
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Redemptions</p>
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Redemptions</p>
             <h3 className="text-2xl font-black text-[#D3232A] mt-1">{stats.totalUses}</h3>
           </div>
           <div className="w-12 h-12 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center text-[#D3232A]">
@@ -233,7 +235,7 @@ export default function CouponsSettingsTab() {
           <button
             type="button"
             onClick={() => setFeedback(null)}
-            className="text-gray-400 hover:text-gray-700 cursor-pointer"
+            className="text-slate-400 hover:text-slate-700 cursor-pointer"
           >
             ✕
           </button>
@@ -241,15 +243,15 @@ export default function CouponsSettingsTab() {
       )}
 
       {/* Controls Bar: Search & Create */}
-      <div className="bg-white border border-gray-200/80 rounded-2xl p-4 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-3" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
           <input
             type="text"
             placeholder="Search coupon code or description..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-[#1B2A4A] focus:ring-1 focus:ring-[#1B2A4A] transition"
+            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#1B2A4A] focus:ring-1 focus:ring-[#1B2A4A] transition"
           />
         </div>
 
@@ -267,13 +269,13 @@ export default function CouponsSettingsTab() {
       </div>
 
       {/* Coupons Table / Cards */}
-      <div className="bg-white border border-gray-200/80 rounded-2xl shadow-xs overflow-hidden">
+      <div className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
         {isLoading ? (
-          <div className="p-12 text-center text-gray-400 text-xs font-semibold">
+          <div className="p-12 text-center text-slate-400 text-xs font-semibold">
             <SkeletonTheme baseColor="#E2E8F0" highlightColor="#F8FAFC">
               <div className="space-y-3">
                 {[1, 2, 3, 4].map((idx) => (
-                  <div key={idx} className="flex items-center justify-between p-3.5 rounded-xl border border-gray-100 bg-gray-50/40 gap-4">
+                  <div key={idx} className="flex items-center justify-between p-3.5 rounded-xl border border-slate-100 bg-slate-50/40 gap-4">
                     <div className="space-y-1.5 text-left">
                       <Skeleton width={120} height={18} borderRadius={6} />
                       <Skeleton width={180} height={12} borderRadius={4} />
@@ -288,11 +290,11 @@ export default function CouponsSettingsTab() {
           </div>
         ) : filteredCoupons.length === 0 ? (
           <div className="p-12 text-center">
-            <div className="w-14 h-14 rounded-2xl bg-gray-100 flex items-center justify-center text-gray-400 mx-auto mb-3">
+            <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400 mx-auto mb-3">
               <Tag className="w-7 h-7" />
             </div>
-            <h4 className="text-sm font-bold text-gray-800">No Coupon Codes Found</h4>
-            <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
+            <h4 className="text-sm font-bold text-slate-800">No Coupon Codes Found</h4>
+            <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
               Create your first promotional discount coupon code so cashiers and managers can offer it to customers at bill settlement.
             </p>
             <button
@@ -307,7 +309,7 @@ export default function CouponsSettingsTab() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-gray-100 bg-gray-50/75 text-[11px] font-bold text-gray-500 uppercase tracking-wider">
+                <tr className="border-b border-slate-100 bg-slate-50/75 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                   <th className="py-3 px-4">Coupon Code</th>
                   <th className="py-3 px-4">Discount Value</th>
                   <th className="py-3 px-4">Eligibility & Limits</th>
@@ -318,19 +320,19 @@ export default function CouponsSettingsTab() {
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100 text-xs">
+              <tbody className="divide-y divide-slate-100 text-xs">
                 {filteredCoupons.map((coupon) => (
-                  <tr key={coupon.id} className="hover:bg-gray-50/50 transition">
+                  <tr key={coupon.id} className="hover:bg-slate-50/50 transition">
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-black text-xs text-[#1B2A4A] bg-gray-100 px-2.5 py-1 rounded-lg border border-gray-200/80">
+                        <span className="font-mono font-black text-xs text-[#1B2A4A] bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200/80">
                           {coupon.code}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleCopy(coupon.code)}
                           title="Copy Code"
-                          className="text-gray-400 hover:text-gray-700 transition cursor-pointer p-1"
+                          className="text-slate-400 hover:text-slate-700 transition cursor-pointer p-1"
                         >
                           {copiedCode === coupon.code ? (
                             <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -340,7 +342,7 @@ export default function CouponsSettingsTab() {
                         </button>
                       </div>
                       {coupon.description && (
-                        <p className="text-[11px] text-gray-500 mt-1 line-clamp-1">{coupon.description}</p>
+                        <p className="text-[11px] text-slate-500 mt-1 line-clamp-1">{coupon.description}</p>
                       )}
                     </td>
 
@@ -356,7 +358,7 @@ export default function CouponsSettingsTab() {
                         </span>
                       )}
                       {coupon.discountType === "PERCENTAGE" && coupon.maxDiscountAmount && (
-                        <div className="text-[10px] font-medium text-gray-500 mt-0.5">
+                        <div className="text-[10px] font-medium text-slate-500 mt-0.5">
                           Up to ₹{coupon.maxDiscountAmount.toFixed(0)}
                         </div>
                       )}
@@ -364,14 +366,14 @@ export default function CouponsSettingsTab() {
 
                     <td className="py-3.5 px-4">
                       {coupon.minOrderAmount ? (
-                        <span className="text-[11px] text-gray-700 font-medium">
+                        <span className="text-[11px] text-slate-700 font-medium">
                           Min bill: <strong>₹{coupon.minOrderAmount.toFixed(0)}</strong>
                         </span>
                       ) : (
-                        <span className="text-[11px] text-gray-400 italic">No minimum</span>
+                        <span className="text-[11px] text-slate-400 italic">No minimum</span>
                       )}
                       {coupon.usageLimit && (
-                        <div className="text-[10px] text-gray-500 mt-0.5">
+                        <div className="text-[10px] text-slate-500 mt-0.5">
                           Max limit: {coupon.usageLimit} total
                         </div>
                       )}
@@ -379,8 +381,8 @@ export default function CouponsSettingsTab() {
 
                     <td className="py-3.5 px-4">
                       {coupon.expiresAt ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-gray-600">
-                          <Calendar className="w-3 h-3 text-gray-400" />
+                        <span className="inline-flex items-center gap-1 text-[11px] text-slate-600">
+                          <Calendar className="w-3 h-3 text-slate-400" />
                           {new Date(coupon.expiresAt).toLocaleDateString("en-IN", {
                             day: "2-digit",
                             month: "short",
@@ -388,7 +390,7 @@ export default function CouponsSettingsTab() {
                           })}
                         </span>
                       ) : (
-                        <span className="text-[11px] text-gray-400">No Expiry</span>
+                        <span className="text-[11px] text-slate-400">No Expiry</span>
                       )}
                     </td>
 
@@ -399,19 +401,19 @@ export default function CouponsSettingsTab() {
                           {coupon.outletName}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-700 bg-gray-100 px-2 py-0.5 rounded-md">
-                          <Layers className="w-3 h-3 text-gray-400" />
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">
+                          <Layers className="w-3 h-3 text-slate-400" />
                           All Branches
                         </span>
                       )}
                     </td>
 
-                    <td className="py-3.5 px-4 font-mono font-bold text-xs text-gray-700">
+                    <td className="py-3.5 px-4 font-mono font-bold text-xs text-slate-700">
                       {coupon.usageCount}{" "}
                       {coupon.usageLimit ? (
-                        <span className="text-gray-400 font-normal">/ {coupon.usageLimit}</span>
+                        <span className="text-slate-400 font-normal">/ {coupon.usageLimit}</span>
                       ) : (
-                        <span className="text-gray-400 font-normal text-[11px]">uses</span>
+                        <span className="text-slate-400 font-normal text-[11px]">uses</span>
                       )}
                     </td>
 
@@ -422,12 +424,12 @@ export default function CouponsSettingsTab() {
                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider transition cursor-pointer ${
                           coupon.isActive
                             ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                            : "bg-gray-100 text-gray-500 hover:bg-gray-200"
+                            : "bg-slate-100 text-slate-500 hover:bg-slate-200"
                         }`}
                       >
                         <span
                           className={`w-1.5 h-1.5 rounded-full ${
-                            coupon.isActive ? "bg-emerald-600 animate-pulse" : "bg-gray-400"
+                            coupon.isActive ? "bg-emerald-600 animate-pulse" : "bg-slate-400"
                           }`}
                         />
                         {coupon.isActive ? "Active" : "Paused"}
@@ -438,7 +440,7 @@ export default function CouponsSettingsTab() {
                       <button
                         type="button"
                         onClick={() => handleDelete(coupon)}
-                        className="text-gray-400 hover:text-rose-600 transition p-1.5 rounded-lg hover:bg-rose-50 cursor-pointer"
+                        className="text-slate-400 hover:text-rose-600 transition p-1.5 rounded-lg hover:bg-rose-50 cursor-pointer"
                         title="Delete coupon"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -456,10 +458,10 @@ export default function CouponsSettingsTab() {
       <TModal
         open={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
-        className="p-4 bg-gray-900/60 backdrop-blur-sm"
+        className="p-4 bg-slate-900/60 backdrop-blur-sm"
       >
-        <div className="bg-white border border-gray-200 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-          <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+        <div className="bg-white border border-slate-200 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2.5">
               <div className="p-2.5 rounded-xl bg-rose-50 text-[#D3232A]">
                 <Tag className="w-5 h-5" />
@@ -468,7 +470,7 @@ export default function CouponsSettingsTab() {
                 <h3 className="text-base font-black text-[#1B2A4A]">
                   Create New Customer Coupon
                 </h3>
-                <p className="text-xs text-gray-500 font-medium">
+                <p className="text-xs text-slate-500 font-medium">
                   Configure promotional discount codes for bill settlement.
                 </p>
               </div>
@@ -476,7 +478,7 @@ export default function CouponsSettingsTab() {
             <button
               type="button"
               onClick={() => setIsCreateModalOpen(false)}
-              className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 transition cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 transition cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -484,7 +486,7 @@ export default function CouponsSettingsTab() {
 
           <form onSubmit={handleCreateCoupon} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
+            <label className="block text-xs font-bold text-slate-700 mb-1">
               Coupon Code <span className="text-rose-500">*</span>
             </label>
             <input
@@ -493,37 +495,40 @@ export default function CouponsSettingsTab() {
               placeholder="e.g. WELCOME10, FLAT50, CORP20"
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
-              className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-mono font-bold text-gray-900 tracking-wider placeholder:text-gray-400 focus:outline-none focus:border-[#1B2A4A] focus:ring-1 focus:ring-[#1B2A4A] uppercase"
+              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 tracking-wider placeholder:text-slate-400 focus:outline-none focus:border-[#1B2A4A] focus:ring-1 focus:ring-[#1B2A4A] uppercase"
             />
-            <p className="text-[10px] text-gray-400 mt-1">
+            <p className="text-[10px] text-slate-400 mt-1">
               Cashier will enter this exact code at bill settlement.
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
+              <label className="block text-xs font-bold text-slate-700 mb-1">
                 Discount Type <span className="text-rose-500">*</span>
               </label>
-              <div className="grid grid-cols-2 gap-1.5 bg-gray-100 p-1 rounded-xl border border-gray-200">
+              <div ref={typeBarRef} role="group" aria-label="Discount type" className="relative grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                <span className="t-tabs-pill shadow-xs" aria-hidden="true" />
                 <button
                   type="button"
+                  aria-pressed={discountType === "PERCENTAGE"}
                   onClick={() => setDiscountType("PERCENTAGE")}
-                  className={`py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                  className={`relative z-[1] py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
                     discountType === "PERCENTAGE"
-                      ? "bg-white text-[#1B2A4A] shadow-xs"
-                      : "text-gray-600 hover:text-gray-900"
+                      ? "text-[#1B2A4A]"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   Percentage (%)
                 </button>
                 <button
                   type="button"
+                  aria-pressed={discountType === "FIXED_AMOUNT"}
                   onClick={() => setDiscountType("FIXED_AMOUNT")}
-                  className={`py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                  className={`relative z-[1] py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
                     discountType === "FIXED_AMOUNT"
-                      ? "bg-white text-[#1B2A4A] shadow-xs"
-                      : "text-gray-600 hover:text-gray-900"
+                      ? "text-[#1B2A4A]"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   Flat Amount (₹)
@@ -532,7 +537,7 @@ export default function CouponsSettingsTab() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
+              <label className="block text-xs font-bold text-slate-700 mb-1">
                 Discount Value <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
@@ -543,9 +548,9 @@ export default function CouponsSettingsTab() {
                   placeholder={discountType === "PERCENTAGE" ? "10 (for 10%)" : "100 (for ₹100)"}
                   value={discountValue}
                   onChange={(e) => setDiscountValue(e.target.value)}
-                  className="w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-900 focus:outline-none focus:border-[#1B2A4A] focus:ring-1 focus:ring-[#1B2A4A]"
+                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:border-[#1B2A4A] focus:ring-1 focus:ring-[#1B2A4A]"
                 />
-                <span className="absolute right-3 top-2 text-xs font-bold text-gray-400">
+                <span className="absolute right-3 top-2 text-xs font-bold text-slate-400">
                   {discountType === "PERCENTAGE" ? "%" : "₹"}
                 </span>
               </div>
@@ -554,40 +559,40 @@ export default function CouponsSettingsTab() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
+              <label className="block text-xs font-bold text-slate-700 mb-1">
                 Minimum Bill Amount (Optional)
               </label>
               <div className="relative">
-                <span className="absolute left-3 top-2 text-xs font-bold text-gray-400">₹</span>
+                <span className="absolute left-3 top-2 text-xs font-bold text-slate-400">₹</span>
                 <input
                   type="number"
                   placeholder="e.g. 500"
                   value={minOrderAmount}
                   onChange={(e) => setMinOrderAmount(e.target.value)}
-                  className="w-full pl-7 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-900 focus:outline-none focus:border-[#1B2A4A]"
+                  className="w-full pl-7 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-[#1B2A4A]"
                 />
               </div>
             </div>
 
             {discountType === "PERCENTAGE" ? (
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
                   Maximum Discount Cap (Optional)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-2 text-xs font-bold text-gray-400">₹</span>
+                  <span className="absolute left-3 top-2 text-xs font-bold text-slate-400">₹</span>
                   <input
                     type="number"
                     placeholder="e.g. 200 (max cap)"
                     value={maxDiscountAmount}
                     onChange={(e) => setMaxDiscountAmount(e.target.value)}
-                    className="w-full pl-7 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-900 focus:outline-none focus:border-[#1B2A4A]"
+                    className="w-full pl-7 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-[#1B2A4A]"
                   />
                 </div>
               </div>
             ) : (
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
                   Total Usage Limit (Optional)
                 </label>
                 <input
@@ -595,7 +600,7 @@ export default function CouponsSettingsTab() {
                   placeholder="e.g. 100 uses"
                   value={usageLimit}
                   onChange={(e) => setUsageLimit(e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-900 focus:outline-none focus:border-[#1B2A4A]"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-[#1B2A4A]"
                 />
               </div>
             )}
@@ -603,25 +608,25 @@ export default function CouponsSettingsTab() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
+              <label className="block text-xs font-bold text-slate-700 mb-1">
                 Expiry Date (Optional)
               </label>
               <input
                 type="date"
                 value={expiresAt}
                 onChange={(e) => setExpiresAt(e.target.value)}
-                className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-900 focus:outline-none focus:border-[#1B2A4A]"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-[#1B2A4A]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
+              <label className="block text-xs font-bold text-slate-700 mb-1">
                 Branch Applicability
               </label>
               <select
                 value={targetOutletId}
                 onChange={(e) => setTargetOutletId(e.target.value)}
-                className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-900 focus:outline-none focus:border-[#1B2A4A]"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-[#1B2A4A]"
               >
                 <option value="ALL">All Branches (Brand-wide)</option>
                 {specificOutlets.map((b) => (
@@ -634,7 +639,7 @@ export default function CouponsSettingsTab() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
+            <label className="block text-xs font-bold text-slate-700 mb-1">
               Description / Notes (Optional)
             </label>
             <input
@@ -642,15 +647,15 @@ export default function CouponsSettingsTab() {
               placeholder="e.g. Special festive offer for dining customers"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-900 focus:outline-none focus:border-[#1B2A4A]"
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-[#1B2A4A]"
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-100">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
             <button
               type="button"
               onClick={() => setIsCreateModalOpen(false)}
-              className="px-4 py-2 border border-gray-200 text-gray-700 text-xs font-bold rounded-xl hover:bg-gray-50 transition cursor-pointer"
+              className="px-4 py-2 border border-slate-200 text-slate-700 text-xs font-bold rounded-xl hover:bg-slate-50 transition cursor-pointer"
             >
               Cancel
             </button>

@@ -9,7 +9,7 @@ function movePill(bar: HTMLElement, animate: boolean) {
   if (!pill || !tab) return;
 
   const apply = () => {
-    // Each edge is set on its own, so .t-tabs-glide can let the front one lead
+    // Each edge is set on its own, so the CSS can let the front one lead
     pill.dataset.dir = tab.offsetLeft < parseFloat(pill.style.left || "0") ? "left" : "right";
     pill.style.left = `${tab.offsetLeft}px`;
     pill.style.right = `${bar.clientWidth - tab.offsetLeft - tab.offsetWidth}px`;

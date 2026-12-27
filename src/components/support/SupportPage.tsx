@@ -1,5 +1,6 @@
 "use client";
 
+import SkeletonCard from "@/components/ui/SkeletonCard";
 import React, { useState, useMemo } from "react";
 import {
   MessageSquare,
@@ -26,7 +27,6 @@ import {
 import { useGetOutletsQuery } from "@/redux/slices/outletApiSlice";
 import { useBranch } from "@/lib/BranchContext";
 import { cn } from "@/lib/utils";
-import DashboardLayout from "@/components/layout/DashboardLayout";
 import PageHeader from "@/components/common/PageHeader";
 import SupportSkeleton from "./SupportSkeleton";
 import RaiseQueryModal from "./RaiseQueryModal";
@@ -116,7 +116,7 @@ export default function SupportPage() {
   const isPageLoading = activeTab === "my_queries" ? isLoadingMyQueries : isLoadingTickets;
 
   return (
-    <DashboardLayout>
+    <>
       <div className="max-w-[1500px] mx-auto space-y-6">
         {/* ── Header Title & Actions ────────────────────────── */}
         <PageHeader
@@ -229,9 +229,9 @@ export default function SupportPage() {
                 <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">
                   In Progress
                 </p>
-                <p className="mt-1 text-2xl font-semibold text-purple-600">{stats.inProgress}</p>
+                <p className="mt-1 text-2xl font-semibold text-blue-600">{stats.inProgress}</p>
               </div>
-              <div className="rounded-lg bg-purple-50 p-3 text-purple-600">
+              <div className="rounded-lg bg-blue-50 p-3 text-blue-600">
                 <AlertCircle className="h-6 w-6" />
               </div>
             </div>
@@ -289,9 +289,7 @@ export default function SupportPage() {
           /* My Queries View */
           <div className="space-y-3">
             {isLoadingMyQueries ? (
-              <div className="flex h-40 items-center justify-center bg-white rounded-xl border border-slate-200 shadow-sm">
-                <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#D3232A] border-t-transparent" />
-              </div>
+              <SkeletonCard className="h-40" />
             ) : myQueriesData && myQueriesData.length > 0 ? (
               myQueriesData.map((q: any) => (
                 <div
@@ -300,7 +298,7 @@ export default function SupportPage() {
                 >
                   <div className="flex items-start justify-between gap-4 flex-wrap">
                     <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-100 text-purple-800">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
                         {q.category}
                       </span>
 
@@ -317,7 +315,7 @@ export default function SupportPage() {
                         className={cn(
                           "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase",
                           q.status === "RESOLVED" && "bg-emerald-100 text-emerald-800",
-                          q.status === "IN_PROGRESS" && "bg-purple-100 text-purple-800",
+                          q.status === "IN_PROGRESS" && "bg-blue-100 text-blue-800",
                           q.status === "OPEN" && "bg-amber-100 text-amber-800"
                         )}
                       >
@@ -354,9 +352,7 @@ export default function SupportPage() {
           /* Tickets View (Staff Queries or Customer Feedbacks) */
           <div className="space-y-3">
             {isLoadingTickets ? (
-              <div className="flex h-40 items-center justify-center bg-white rounded-xl border border-slate-200 shadow-sm">
-                <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#D3232A] border-t-transparent" />
-              </div>
+              <SkeletonCard className="h-40" />
             ) : filteredTickets.length > 0 ? (
               filteredTickets.map((t) => {
                 const isStaff = t.sourceTable === "StaffQuery";
@@ -376,7 +372,7 @@ export default function SupportPage() {
                           className={cn(
                             "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold",
                             isStaff
-                              ? "bg-purple-100 text-purple-800"
+                              ? "bg-blue-100 text-blue-800"
                               : "bg-amber-100 text-amber-800"
                           )}
                         >
@@ -410,7 +406,7 @@ export default function SupportPage() {
                           className={cn(
                             "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase",
                             t.status === "RESOLVED" && "bg-emerald-100 text-emerald-800",
-                            t.status === "IN_PROGRESS" && "bg-purple-100 text-purple-800",
+                            t.status === "IN_PROGRESS" && "bg-blue-100 text-blue-800",
                             t.status === "OPEN" && "bg-amber-100 text-amber-800"
                           )}
                         >
@@ -485,6 +481,6 @@ export default function SupportPage() {
           canManage={!isEmployee}
         />
       </div>
-    </DashboardLayout>
+    </>
   );
 }

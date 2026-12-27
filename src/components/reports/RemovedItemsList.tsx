@@ -1,5 +1,6 @@
 "use client";
 
+import SkeletonCard from "@/components/ui/SkeletonCard";
 import React, { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useGetRemovedItemsReportQuery, type RemovalTotals } from "@/redux/slices/reportsApiSlice";
@@ -63,7 +64,7 @@ export default function RemovedItemsList({ params }: { params: ReportParams }) {
     return (
       <section className={CARD} aria-labelledby="report-removed-title" aria-busy="true">
         {header}
-        <div className="h-16 rounded-xl bg-slate-100 animate-pulse" />
+        <SkeletonCard className="h-20" />
       </section>
     );
   }

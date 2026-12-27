@@ -1,5 +1,7 @@
 "use client";
 
+import { useTabsPill } from "@/lib/useTabsPill";
+import SkeletonCard from "@/components/ui/SkeletonCard";
 import { TModal } from "@/components/ui/TModal";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
@@ -50,7 +52,6 @@ import {
   autoPrintKOT as dispatchHardwareAutoPrintKOT,
 } from "@/lib/bluetoothAutoPrinter";
 import ThermalReceipt from "./ThermalReceipt";
-import DashboardLayout from "../layout/DashboardLayout";
 import { getImageUrl } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { useBranch } from "@/lib/BranchContext";
@@ -306,6 +307,8 @@ export default function PosTerminalComponent() {
   const [searchQuery, setSearchQuery] = useState("");
   const [dietaryFilter, setDietaryFilter] = useState<"ALL" | "VEG" | "NON_VEG" | "VEGAN">("ALL");
   const [viewMode, setViewMode] = useState<"GRID" | "LIST">("GRID");
+  const dietaryBarRef = useTabsPill(dietaryFilter);
+  const viewBarRef = useTabsPill(viewMode);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const pageSize = 24;
 
@@ -1356,7 +1359,7 @@ export default function PosTerminalComponent() {
   );
 
   return (
-    <DashboardLayout>
+    <>
       {/* Fills the space under the header and any banner, over the layout's padding, so "Send to kitchen" is always on screen */}
       <div className="-m-4 sm:-m-6 lg:-m-8 h-[calc(100%+2rem)] sm:h-[calc(100%+3rem)] lg:h-[calc(100%+4rem)] min-h-[28rem] flex overflow-hidden bg-slate-50 text-slate-900 relative md:p-3 lg:p-4 gap-3 lg:gap-4">
 
@@ -1393,7 +1396,8 @@ export default function PosTerminalComponent() {
                 )}
               </div>
 
-              <div className="flex h-9 any-pointer-coarse:h-10 items-center p-0.5 bg-slate-100 rounded-xl">
+              <div ref={viewBarRef} role="group" aria-label="Menu view" className="relative flex h-9 any-pointer-coarse:h-10 items-center p-0.5 bg-slate-100 rounded-xl">
+                <span className="t-tabs-pill shadow-xs" aria-hidden="true" />
                 {(
                   [
                     { key: "GRID", icon: LayoutGrid, label: "Grid view" },
@@ -1406,9 +1410,10 @@ export default function PosTerminalComponent() {
                     onClick={() => setViewMode(key)}
                     title={label}
                     aria-label={label}
-                    className={`h-8 w-8 rounded-[10px] flex items-center justify-center transition cursor-pointer ${
+                    aria-pressed={viewMode === key}
+                    className={`relative z-[1] h-8 w-8 rounded-[10px] flex items-center justify-center transition-colors cursor-pointer ${
                       viewMode === key
-                        ? "bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)]"
+                        ? "text-slate-900"
                         : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
@@ -1447,7 +1452,8 @@ export default function PosTerminalComponent() {
                   ))}
 
                 {!isAllOutletsSelected && (hasNonVegItems || hasVeganItems) && (
-                  <div className="flex h-9 any-pointer-coarse:h-10 items-center p-0.5 bg-slate-100 rounded-xl">
+                  <div ref={dietaryBarRef} role="group" aria-label="Food type" className="relative flex h-9 any-pointer-coarse:h-10 items-center p-0.5 bg-slate-100 rounded-xl">
+                    <span className="t-tabs-pill shadow-xs" aria-hidden="true" />
                     {(
                       [
                         { key: "ALL", label: "All", show: true, dot: "" },
@@ -1465,9 +1471,10 @@ export default function PosTerminalComponent() {
                             setDietaryFilter(opt.key);
                             setCurrentPage(1);
                           }}
-                          className={`h-8 px-3 rounded-[10px] text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
+                          aria-pressed={dietaryFilter === opt.key}
+                          className={`relative z-[1] h-8 px-3 rounded-[10px] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
                             dietaryFilter === opt.key
-                              ? "bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)]"
+                              ? "text-slate-900"
                               : "text-slate-600 hover:text-slate-800"
                           }`}
                         >
@@ -1574,7 +1581,7 @@ export default function PosTerminalComponent() {
             ) : isLoadingMenu ? (
               <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3">
                 {Array.from({ length: 12 }).map((_, n) => (
-                  <div key={n} className="h-[196px] bg-white animate-pulse rounded-xl border border-slate-200/80" />
+                  <SkeletonCard key={n} className="h-[196px]" />
                 ))}
               </div>
             ) : filteredItems.length === 0 ? (
@@ -2620,6 +2627,6 @@ export default function PosTerminalComponent() {
         )}
 
       </div>
-    </DashboardLayout>
+    </>
   );
 }

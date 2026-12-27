@@ -2,7 +2,6 @@
 
 import { useTabsPill } from "@/lib/useTabsPill";
 import React, { useState, useEffect } from "react";
-import DashboardLayout from "../layout/DashboardLayout";
 import PageHeader from "@/components/common/PageHeader";
 import { useBranch } from "@/lib/BranchContext";
 import { useAppSelector } from "@/redux/store/hooks";
@@ -361,7 +360,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <DashboardLayout>
+    <>
       <div className="max-w-[1500px] mx-auto space-y-6">
         {/* Header */}
         <PageHeader
@@ -523,7 +522,7 @@ export default function SettingsPage() {
                 <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/50 flex items-center justify-between">
                   <div>
                     <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                      <Calendar className="h-5 w-5 text-indigo-600" />
+                      <Calendar className="h-5 w-5 text-blue-600" />
                       Configured Outlet Holidays
                     </h3>
                     <p className="text-xs text-slate-500">
@@ -1107,7 +1106,7 @@ export default function SettingsPage() {
             <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6 h-fit">
               <div>
                 <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <Store className="h-5 w-5 text-indigo-600" />
+                  <Store className="h-5 w-5 text-blue-600" />
                   Branch Configuration & Policies
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">General store operating parameters and attendance rules.</p>
@@ -1290,6 +1289,6 @@ export default function SettingsPage() {
         {/* Customer Coupons Tab Content */}
         {activeTab === "COUPONS" && <CouponsSettingsTab />}
       </div>
-    </DashboardLayout>
+    </>
   );
 }

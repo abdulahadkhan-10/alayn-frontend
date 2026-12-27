@@ -1,5 +1,6 @@
 "use client";
 
+import { useTabsPill } from "@/lib/useTabsPill";
 import { useState, useMemo } from "react";
 import Link from "next/link";
 
@@ -21,7 +22,6 @@ import {
 } from "lucide-react";
 
 import Skeleton from "react-loading-skeleton";
-import DashboardLayout from "@/components/layout/DashboardLayout";
 import PageHeader from "@/components/common/PageHeader";
 import { useBranch } from "@/lib/BranchContext";
 import {
@@ -89,10 +89,11 @@ export default function InventoryPage() {
   }, [items, search, categoryFilter, statusFilter]);
 
   const lowStockCount = lowStockItems.length;
+  const statusBarRef = useTabsPill(`${statusFilter},${lowStockCount}`);
   const isPageLoading = branchLoading || isLoadingItems;
 
   return (
-    <DashboardLayout>
+    <>
       <div className="flex flex-col min-h-full gap-6 max-w-[1500px] mx-auto pb-10">
         <PageHeader
           title="Inventory"
@@ -135,21 +136,24 @@ export default function InventoryPage() {
 
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
             {/* Status Filter: All / Low Stock */}
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+            <div ref={statusBarRef} role="group" aria-label="Stock level" className="relative flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+              <span className="t-tabs-pill shadow-2xs" aria-hidden="true" />
               <button
                 type="button"
+                aria-pressed={statusFilter === "ALL"}
                 onClick={() => setStatusFilter("ALL")}
-                className={`px-3 py-1 text-xs font-bold rounded-lg transition-all ${
-                  statusFilter === "ALL" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"
+                className={`relative z-[1] px-3 py-1 text-xs font-bold rounded-lg transition-colors ${
+                  statusFilter === "ALL" ? "text-slate-900" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 All
               </button>
               <button
                 type="button"
+                aria-pressed={statusFilter === "LOW_STOCK"}
                 onClick={() => setStatusFilter("LOW_STOCK")}
-                className={`px-3 py-1 text-xs font-bold rounded-lg transition-all ${
-                  statusFilter === "LOW_STOCK" ? "bg-amber-500 text-white shadow-2xs" : "text-slate-600 hover:text-slate-900"
+                className={`relative z-[1] px-3 py-1 text-xs font-bold rounded-lg transition-colors ${
+                  statusFilter === "LOW_STOCK" ? "text-amber-700" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 Low Stock ({lowStockCount})
@@ -289,7 +293,7 @@ export default function InventoryPage() {
           />
         )}
       </TModal>
-    </DashboardLayout>
+    </>
   );
 }
 

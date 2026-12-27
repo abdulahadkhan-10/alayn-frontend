@@ -19,7 +19,7 @@ export function UpgradeToProButton({ className = "" }: { className?: string }) {
   const outlet = activeBranch?.id === "all" ? branches.find((b) => b.id !== "all") ?? null : activeBranch;
 
   if (!canPay) {
-    return <p className="text-xs font-medium text-zinc-500">Ask your restaurant owner to upgrade this outlet to Alayn Pro.</p>;
+    return <p className="text-xs font-medium text-slate-500">Ask your restaurant owner to upgrade this outlet to Alayn Pro.</p>;
   }
   return (
     <>
@@ -45,14 +45,14 @@ export function UpgradeToProButton({ className = "" }: { className?: string }) {
 /** Shown in place of a page that is part of Alayn Pro */
 export function ProLockedPanel({ title, description }: { title: string; description: string }) {
   return (
-    <div className="mx-auto mt-10 max-w-lg rounded-3xl border border-gray-100 bg-white p-8 text-center shadow-xs">
+    <div className="mx-auto mt-10 max-w-lg rounded-3xl border border-slate-100 bg-white p-8 text-center shadow-xs">
       <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-[#D3232A]">
         <Lock className="h-5 w-5" />
       </div>
       <p className="mt-4 text-[11px] font-bold uppercase tracking-wider text-[#D3232A]">Alayn Pro</p>
-      <h1 className="mt-1 text-xl font-extrabold text-zinc-900">{title}</h1>
-      <p className="mt-2 text-sm text-zinc-600">{description}</p>
-      <p className="mt-3 text-xs text-zinc-500">
+      <h1 className="mt-1 text-xl font-extrabold text-slate-900">{title}</h1>
+      <p className="mt-2 text-sm text-slate-600">{description}</p>
+      <p className="mt-3 text-xs text-slate-500">
         Pro is {formatRupees(PLANS.ALAYN_PRO.monthly ?? 0)} a month or {formatRupees(PLANS.ALAYN_PRO.yearly)} a year + GST, with
         full Ask Alayn AI, plus Swiggy and Zomato.
       </p>

@@ -1,4 +1,5 @@
-import React, { useState, useCallback, useEffect, memo } from "react";
+import React, { useState, useCallback, useEffect, useLayoutEffect, useRef, memo } from "react";
+import { SkeletonTheme } from "react-loading-skeleton";
 import { usePathname, useRouter } from "next/navigation";
 import Sidebar from "../Sidebar";
 import Header from "../Header";
@@ -25,6 +26,14 @@ function getInitialCollapsed(): boolean {
   }
 }
 
+// The POS starts with the slim sidebar on tablets, where the menu needs the width
+function startsCollapsed(pathname: string | null): boolean {
+  return (
+    getInitialCollapsed() ||
+    (pathname === "/pos" && typeof window !== "undefined" && window.innerWidth >= 1024 && window.innerWidth < 1280)
+  );
+}
+
 function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -40,13 +49,19 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   // Read synchronously on client so navigating between pages never flashes expanded -> collapsed
-  // The POS starts with the slim sidebar on tablets, where the menu needs the width
-  const [isCollapsed, setIsCollapsed] = useState<boolean>(
-    () =>
-      getInitialCollapsed() ||
-      (pathname === "/pos" && typeof window !== "undefined" && window.innerWidth >= 1024 && window.innerWidth < 1280)
-  );
+  const [isCollapsed, setIsCollapsed] = useState<boolean>(() => startsCollapsed(pathname));
   const [isAnimating, setIsAnimating] = useState(false);
+  // This frame stays while pages change, so each new page closes the phone menu and starts at the top
+  const [framePath, setFramePath] = useState(pathname);
+  if (framePath !== pathname) {
+    setFramePath(pathname);
+    setMobileSidebarOpen(false);
+    setIsCollapsed(startsCollapsed(pathname));
+  }
+  const mainRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    mainRef.current?.scrollTo(0, 0);
+  }, [pathname]);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -151,6 +166,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         {mounted && !isDemo && !showPaywall && <AppOrderAlerts />}
         {mounted && !isDemo && !showPaywall && <PlanEndingBanner />}
         <main
+          ref={mainRef}
           className="flex-1 overflow-y-auto overflow-x-auto p-4 sm:p-6 lg:p-8 min-w-0"
           id="main-content"
         >
@@ -162,7 +178,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               description="Plan shifts and rosters, approve swaps and leave, and track clock-ins with Alayn Pro. Your staff directory and logins stay available on Basic."
             />
           ) : (
-            children
+            <SkeletonTheme baseColor="#E2E8F0" highlightColor="#F8FAFC">{children}</SkeletonTheme>
           )}
         </main>
       </div>
@@ -171,8 +187,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 }
 
 function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   return (
-    <AuthGuard>
+    <AuthGuard allowOffline={pathname === "/pos"}>
       <DashboardLayoutContent>{children}</DashboardLayoutContent>
     </AuthGuard>
   );

@@ -1,8 +1,8 @@
 "use client";
 
+import { useTabsPill } from "@/lib/useTabsPill";
 import { TModal } from "@/components/ui/TModal";
 import React, { useState } from "react";
-import DashboardLayout from "../layout/DashboardLayout";
 import PageHeader from "@/components/common/PageHeader";
 import WorkforceHeaderNav from "./WorkforceHeaderNav";
 import WorkforceSkeleton from "./WorkforceSkeleton";
@@ -170,6 +170,7 @@ export default function LeaveApprovalsPage() {
   const filteredLeaves = userLeaves.filter(
     (l: any) => statusFilter === "ALL" || l.status === statusFilter
   );
+  const viewBarRef = useTabsPill(`${viewMode},${filteredLeaves.length}`);
 
   React.useEffect(() => {
     setCurrentPage(1);
@@ -292,17 +293,17 @@ export default function LeaveApprovalsPage() {
   // Render Skeleton Loader while API is fetching
   if (isLeavesLoading) {
     return (
-      <DashboardLayout>
+      <>
         <div className="space-y-6">
           <WorkforceHeaderNav />
           <WorkforceSkeleton />
         </div>
-      </DashboardLayout>
+      </>
     );
   }
 
   return (
-    <DashboardLayout>
+    <>
       <div className="max-w-[1500px] mx-auto space-y-6">
         {/* Header Title */}
         <PageHeader
@@ -406,12 +407,14 @@ export default function LeaveApprovalsPage() {
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             {/* View Mode Toggle */}
-            <div className="flex items-center bg-slate-100/80 p-1 rounded-xl border border-slate-200/80">
+            <div ref={viewBarRef} role="group" aria-label="Leave view" className="relative flex items-center bg-slate-100/80 p-1 rounded-xl border border-slate-200/80">
+              <span className="t-tabs-pill shadow-xs" aria-hidden="true" />
               <button
+                aria-pressed={viewMode === "calendar"}
                 onClick={() => setViewMode("calendar")}
-                className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                className={`relative z-[1] flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                   viewMode === "calendar"
-                    ? "bg-white text-slate-900 shadow-xs font-bold"
+                    ? "text-slate-900 font-bold"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -419,10 +422,11 @@ export default function LeaveApprovalsPage() {
                 Calendar View
               </button>
               <button
+                aria-pressed={viewMode === "table"}
                 onClick={() => setViewMode("table")}
-                className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                className={`relative z-[1] flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                   viewMode === "table"
-                    ? "bg-white text-slate-900 shadow-xs font-bold"
+                    ? "text-slate-900 font-bold"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -905,6 +909,6 @@ export default function LeaveApprovalsPage() {
           )}
         </TModal>
       </div>
-    </DashboardLayout>
+    </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import SkeletonCard from "@/components/ui/SkeletonCard";
 import React, { useState } from "react";
 import {
   Plus,
@@ -224,7 +225,7 @@ export default function ModifierGroupManager() {
   return (
     <div className="space-y-6">
       {/* Top Banner / Explanation Card */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 rounded-2xl p-5 text-white flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm">
+      <div className="bg-[#1B2A4A] rounded-2xl p-5 text-white flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-xs text-slate-400">Reusable Modifier Groups</span>
@@ -247,8 +248,9 @@ export default function ModifierGroupManager() {
 
       {/* Grid of Modifier Groups */}
       {isLoading ? (
-        <div className="p-12 text-center text-slate-400 text-sm animate-pulse">
-          Loading Add-on Groups...
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2" role="status" aria-label="Loading add-on groups">
+          <SkeletonCard className="h-40" />
+          <SkeletonCard className="h-40" />
         </div>
       ) : modifierGroups.length === 0 ? (
         <div className="bg-white border border-dashed border-slate-200 rounded-2xl p-12 text-center">

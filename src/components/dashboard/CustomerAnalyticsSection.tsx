@@ -14,12 +14,12 @@ const RATING_DIST = [
 
 export const CustomerAnalyticsSection = memo(function CustomerAnalyticsSection() {
   return (
-    <div className="rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-2xs space-y-4">
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+      <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <div>
           <h3 className="text-base font-bold text-[#0B1221] tracking-tight">Guest Rating Distribution</h3>
-          <p className="text-xs text-zinc-400 font-medium">Visual rating spread across recent reviews</p>
+          <p className="text-xs text-slate-400 font-medium">Visual rating spread across recent reviews</p>
         </div>
         <div className="flex items-center gap-1 font-extrabold text-orange-600 text-sm bg-orange-50 border border-orange-200 px-3 py-1 rounded-xl">
           <Star className="h-4 w-4 fill-current" /> 4.75 / 5.0
@@ -47,12 +47,12 @@ export const CustomerAnalyticsSection = memo(function CustomerAnalyticsSection()
 
       {/* Summary KPI Badges */}
       <div className="grid grid-cols-2 gap-3 pt-1">
-        <div className="p-3 rounded-xl border border-zinc-100 bg-zinc-50/60 flex items-center justify-between">
-          <span className="text-xs font-semibold text-zinc-600">Repeat Guests</span>
+        <div className="p-3 rounded-xl border border-slate-100 bg-slate-50/60 flex items-center justify-between">
+          <span className="text-xs font-semibold text-slate-600">Repeat Guests</span>
           <span className="text-sm font-extrabold text-emerald-700">64.2%</span>
         </div>
-        <div className="p-3 rounded-xl border border-zinc-100 bg-zinc-50/60 flex items-center justify-between">
-          <span className="text-xs font-semibold text-zinc-600">Complaint Rate</span>
+        <div className="p-3 rounded-xl border border-slate-100 bg-slate-50/60 flex items-center justify-between">
+          <span className="text-xs font-semibold text-slate-600">Complaint Rate</span>
           <span className="text-sm font-extrabold text-[#0B1221]">1.2%</span>
         </div>
       </div>

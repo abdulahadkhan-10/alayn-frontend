@@ -30,20 +30,20 @@ export const MenuAnalyticsSection = memo(function MenuAnalyticsSection() {
   const [viewMetric, setViewMetric] = useState<"sales" | "revenue" | "margin">("revenue");
 
   return (
-    <div className="rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-2xs space-y-4">
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs space-y-4">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-100 pb-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <h3 className="text-base font-bold text-[#0B1221] tracking-tight">Top Performing Menu Items</h3>
-          <p className="text-xs text-zinc-400 font-medium">Visual ranking by sales volume, revenue &amp; profit margin</p>
+          <p className="text-xs text-slate-400 font-medium">Visual ranking by sales volume, revenue &amp; profit margin</p>
         </div>
 
-        <div className="flex items-center gap-1 bg-zinc-100 p-1 rounded-xl">
+        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
           <button
             type="button"
             onClick={() => setViewMetric("revenue")}
             className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-              viewMetric === "revenue" ? "bg-[#0B1221] text-white shadow-2xs font-bold" : "text-zinc-600 hover:text-zinc-900"
+              viewMetric === "revenue" ? "bg-[#0B1221] text-white shadow-2xs font-bold" : "text-slate-600 hover:text-slate-900"
             }`}
           >
             Revenue (₹)
@@ -52,7 +52,7 @@ export const MenuAnalyticsSection = memo(function MenuAnalyticsSection() {
             type="button"
             onClick={() => setViewMetric("sales")}
             className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-              viewMetric === "sales" ? "bg-[#0B1221] text-white shadow-2xs font-bold" : "text-zinc-600 hover:text-zinc-900"
+              viewMetric === "sales" ? "bg-[#0B1221] text-white shadow-2xs font-bold" : "text-slate-600 hover:text-slate-900"
             }`}
           >
             Qty Sold
@@ -61,7 +61,7 @@ export const MenuAnalyticsSection = memo(function MenuAnalyticsSection() {
             type="button"
             onClick={() => setViewMetric("margin")}
             className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-              viewMetric === "margin" ? "bg-[#0B1221] text-white shadow-2xs font-bold" : "text-zinc-600 hover:text-zinc-900"
+              viewMetric === "margin" ? "bg-[#0B1221] text-white shadow-2xs font-bold" : "text-slate-600 hover:text-slate-900"
             }`}
           >
             Margin %

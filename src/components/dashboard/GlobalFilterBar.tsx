@@ -87,14 +87,14 @@ export const GlobalFilterBar = memo(function GlobalFilterBar({
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-zinc-200/80 p-4 shadow-2xs">
+    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         
         {/* Left Side: Date Presets & Filters */}
         <div className="flex flex-wrap items-center gap-3">
           
           {/* Quick Date Presets Segmented Control */}
-          <div className="flex items-center gap-1 bg-zinc-100/90 p-1 rounded-xl border border-zinc-200/80">
+          <div className="flex items-center gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80">
             {QUICK_PRESETS.map((p) => {
               const isActive = filters.dateRange === p.value;
               return (
@@ -105,7 +105,7 @@ export const GlobalFilterBar = memo(function GlobalFilterBar({
                   className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
                     isActive
                       ? "bg-[#1B2A4A] text-white shadow-2xs"
-                      : "text-zinc-600 hover:text-zinc-900"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   {p.label}
@@ -115,8 +115,8 @@ export const GlobalFilterBar = memo(function GlobalFilterBar({
           </div>
 
           {/* Full Date Range Dropdown */}
-          <div className="flex items-center gap-2 bg-zinc-50 hover:bg-zinc-100/80 rounded-xl border border-zinc-200/80 px-3 py-1.5 text-xs font-semibold text-zinc-700 transition-colors">
-            <Calendar className="h-4 w-4 text-zinc-400 shrink-0" />
+          <div className="flex items-center gap-2 bg-slate-50 hover:bg-slate-100/80 rounded-xl border border-slate-200/80 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors">
+            <Calendar className="h-4 w-4 text-slate-400 shrink-0" />
             <select
               value={filters.dateRange}
               onChange={handleDateSelect}
@@ -131,9 +131,9 @@ export const GlobalFilterBar = memo(function GlobalFilterBar({
           </div>
 
           {/* Comparison Mode Dropdown */}
-          <div className="flex items-center gap-2 bg-zinc-50 hover:bg-zinc-100/80 rounded-xl border border-zinc-200/80 px-3 py-1.5 text-xs font-semibold text-zinc-700 transition-colors">
-            <GitCompare className="h-4 w-4 text-zinc-400 shrink-0" />
-            <span className="text-zinc-400 text-xs hidden sm:inline">Vs:</span>
+          <div className="flex items-center gap-2 bg-slate-50 hover:bg-slate-100/80 rounded-xl border border-slate-200/80 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors">
+            <GitCompare className="h-4 w-4 text-slate-400 shrink-0" />
+            <span className="text-slate-400 text-xs hidden sm:inline">Vs:</span>
             <select
               value={filters.compareMode}
               onChange={handleCompareSelect}
@@ -154,10 +154,10 @@ export const GlobalFilterBar = memo(function GlobalFilterBar({
             type="button"
             onClick={onRefresh}
             disabled={isRefreshing}
-            className="flex items-center gap-1.5 rounded-xl border border-zinc-200/80 bg-white hover:bg-zinc-50 px-3.5 py-2 text-xs font-semibold text-zinc-700 transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
             title="Refresh telemetry"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin text-[#D3232A]" : "text-zinc-400"}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin text-[#D3232A]" : "text-slate-400"}`} />
             <span>{isRefreshing ? "Updating…" : "Refresh"}</span>
           </button>
 
@@ -165,41 +165,41 @@ export const GlobalFilterBar = memo(function GlobalFilterBar({
             <button
               type="button"
               onClick={() => setShowExportMenu(!showExportMenu)}
-              className="flex items-center gap-1.5 rounded-xl border border-zinc-200/80 bg-zinc-50 hover:bg-zinc-100 px-3.5 py-2 text-xs font-semibold text-zinc-700 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 hover:bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
             >
-              <Download className="h-3.5 w-3.5 text-zinc-500" />
+              <Download className="h-3.5 w-3.5 text-slate-500" />
               <span>Export</span>
-              <ChevronDown className="h-3 w-3 text-zinc-400" />
+              <ChevronDown className="h-3 w-3 text-slate-400" />
             </button>
 
             {exportMenu.mounted && (
               <div
                 data-origin="top-right"
-                className={`t-dropdown ${exportMenu.stateClass} absolute right-0 mt-1.5 w-44 rounded-xl bg-white border border-zinc-200 shadow-xl p-1 z-50`}
+                className={`t-dropdown ${exportMenu.stateClass} absolute right-0 mt-1.5 w-44 rounded-xl bg-white border border-slate-200 shadow-xl p-1 z-50`}
               >
                 <button
                   type="button"
                   onClick={() => handleExport("CSV")}
-                  className="w-full text-left px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 rounded-lg transition-colors cursor-pointer flex items-center justify-between"
+                  className="w-full text-left px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-lg transition-colors cursor-pointer flex items-center justify-between"
                 >
                   <span>Export CSV</span>
-                  <span className="text-[10px] text-zinc-400 font-mono">.csv</span>
+                  <span className="text-[10px] text-slate-400 font-mono">.csv</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleExport("PDF")}
-                  className="w-full text-left px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 rounded-lg transition-colors cursor-pointer flex items-center justify-between"
+                  className="w-full text-left px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-lg transition-colors cursor-pointer flex items-center justify-between"
                 >
                   <span>Download PDF</span>
-                  <span className="text-[10px] text-zinc-400 font-mono">.pdf</span>
+                  <span className="text-[10px] text-slate-400 font-mono">.pdf</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleExport("PRINT")}
-                  className="w-full text-left px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 rounded-lg transition-colors cursor-pointer flex items-center justify-between"
+                  className="w-full text-left px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-lg transition-colors cursor-pointer flex items-center justify-between"
                 >
                   <span>Print Shift Summary</span>
-                  <span className="text-[10px] text-zinc-400 font-mono">⌘P</span>
+                  <span className="text-[10px] text-slate-400 font-mono">⌘P</span>
                 </button>
               </div>
             )}

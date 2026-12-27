@@ -19,26 +19,26 @@ const HEATMAP_MATRIX = [
   [3, 4, 4, 3, 4, 4, 3], // Sun
 ];
 
-const INTENSITY_COLORS = ["bg-zinc-100", "bg-red-100", "bg-red-300", "bg-[#D3232A] text-white", "bg-red-800 text-white"];
+const INTENSITY_COLORS = ["bg-slate-100", "bg-red-100", "bg-red-300", "bg-[#D3232A] text-white", "bg-red-800 text-white"];
 
 export const HeatmapsSection = memo(function HeatmapsSection() {
   const [mode, setMode] = useState<HeatmapMode>("REVENUE_HOUR");
 
   return (
-    <div className="rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-2xs space-y-4">
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs space-y-4">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-100 pb-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
-          <h3 className="text-base font-bold text-zinc-900 tracking-tight">Operational Heatmaps</h3>
-          <p className="text-xs text-zinc-400 font-medium">Hourly &amp; daily intensity patterns for revenue, orders &amp; kitchen load</p>
+          <h3 className="text-base font-bold text-slate-900 tracking-tight">Operational Heatmaps</h3>
+          <p className="text-xs text-slate-400 font-medium">Hourly &amp; daily intensity patterns for revenue, orders &amp; kitchen load</p>
         </div>
 
-        <div className="flex items-center gap-1 bg-zinc-100 p-1 rounded-xl">
+        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
           <button
             type="button"
             onClick={() => setMode("REVENUE_HOUR")}
             className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-              mode === "REVENUE_HOUR" ? "bg-white text-zinc-900 shadow-2xs" : "text-zinc-500 hover:text-zinc-900"
+              mode === "REVENUE_HOUR" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-500 hover:text-slate-900"
             }`}
           >
             Revenue / Hour
@@ -47,7 +47,7 @@ export const HeatmapsSection = memo(function HeatmapsSection() {
             type="button"
             onClick={() => setMode("ORDERS_HOUR")}
             className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-              mode === "ORDERS_HOUR" ? "bg-white text-zinc-900 shadow-2xs" : "text-zinc-500 hover:text-zinc-900"
+              mode === "ORDERS_HOUR" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-500 hover:text-slate-900"
             }`}
           >
             Orders / Hour
@@ -56,7 +56,7 @@ export const HeatmapsSection = memo(function HeatmapsSection() {
             type="button"
             onClick={() => setMode("KITCHEN_LOAD")}
             className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-              mode === "KITCHEN_LOAD" ? "bg-white text-zinc-900 shadow-2xs" : "text-zinc-500 hover:text-zinc-900"
+              mode === "KITCHEN_LOAD" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-500 hover:text-slate-900"
             }`}
           >
             Kitchen Load
@@ -68,7 +68,7 @@ export const HeatmapsSection = memo(function HeatmapsSection() {
       <div className="overflow-x-auto">
         <div className="min-w-[600px] space-y-1.5">
           {/* Header Hour Labels */}
-          <div className="grid grid-cols-8 gap-1.5 text-center text-[11px] font-bold text-zinc-400 uppercase tracking-wider pb-1">
+          <div className="grid grid-cols-8 gap-1.5 text-center text-[11px] font-bold text-slate-400 uppercase tracking-wider pb-1">
             <span>Day</span>
             {HOURS.map((h) => (
               <span key={h}>{h}</span>
@@ -78,7 +78,7 @@ export const HeatmapsSection = memo(function HeatmapsSection() {
           {/* Day Rows */}
           {DAYS.map((day, dIdx) => (
             <div key={day} className="grid grid-cols-8 gap-1.5 items-center">
-              <span className="text-xs font-bold text-zinc-700 text-center">{day}</span>
+              <span className="text-xs font-bold text-slate-700 text-center">{day}</span>
               {HOURS.map((_, hIdx) => {
                 const intensity = HEATMAP_MATRIX[dIdx][hIdx];
                 return (

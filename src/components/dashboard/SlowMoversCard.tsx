@@ -1,5 +1,6 @@
 "use client";
 
+import SkeletonCard from "@/components/ui/SkeletonCard";
 import React from "react";
 import Link from "next/link";
 import { Snail } from "lucide-react";
@@ -16,7 +17,7 @@ export default function SlowMoversCard({ outletId }: SlowMoversCardProps) {
   const { data, isLoading, isError } = useGetSlowMoversQuery({ outletId });
   const shell = "lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 flex flex-col gap-4";
 
-  if (isLoading) return <div className={`${shell} h-[300px] animate-pulse`} aria-hidden="true" />;
+  if (isLoading) return <SkeletonCard className="h-[300px]" />;
   if (isError || !data) return null;
 
   const items = data.items;

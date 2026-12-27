@@ -20,8 +20,8 @@ export default function InventoryItemTable({ items, onAdjust, onCompareSuppliers
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center gap-2 py-16 px-4 text-center">
-        <p className="text-sm font-semibold text-zinc-700">No inventory items found</p>
-        <p className="text-xs text-zinc-400 max-w-xs">
+        <p className="text-sm font-semibold text-slate-700">No inventory items found</p>
+        <p className="text-xs text-slate-400 max-w-xs">
           Try searching a different item name or clearing your active filters.
         </p>
         {onClearFilters && (
@@ -50,7 +50,7 @@ export default function InventoryItemTable({ items, onAdjust, onCompareSuppliers
       <div className="hidden sm:block overflow-x-auto">
         <table className="w-full text-sm border-collapse text-left">
           <thead>
-            <tr className="bg-zinc-50 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-zinc-200">
+            <tr className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200">
               <th className="px-5 py-3.5 w-[40%]">Item</th>
               {showOutletColumn && <th className="px-4 py-3.5 w-[18%]">Branch</th>}
               <th className="px-4 py-3.5 text-center w-[15%]">In Stock</th>
@@ -58,7 +58,7 @@ export default function InventoryItemTable({ items, onAdjust, onCompareSuppliers
               {canManage && <th className="px-5 py-3.5 text-right w-[15%]">Action</th>}
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-100">
+          <tbody className="divide-y divide-slate-100">
             {paginatedItems.map((item) => {
               const current = item.currentStock || 0;
               const threshold = item.reorderThreshold || 0;
@@ -73,7 +73,7 @@ export default function InventoryItemTable({ items, onAdjust, onCompareSuppliers
                   label: "In Stock",
                   dot: "bg-emerald-500",
                   badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
-                  qty: "text-zinc-900 font-bold",
+                  qty: "text-slate-900 font-bold",
                 },
                 low: {
                   label: "Low Stock",
@@ -92,7 +92,7 @@ export default function InventoryItemTable({ items, onAdjust, onCompareSuppliers
               const { label, dot, badge, qty: qtyStyle } = statusMap[status];
 
               return (
-                <tr key={item.id} className="hover:bg-zinc-50/60 transition-colors group">
+                <tr key={item.id} className="hover:bg-slate-50/60 transition-colors group">
                   {/* Item Name */}
                   <td className="px-5 py-3.5">
                     <div className="flex items-center gap-3">
@@ -101,8 +101,8 @@ export default function InventoryItemTable({ items, onAdjust, onCompareSuppliers
                         title={`Status: ${label}`}
                       />
                       <div>
-                        <p className="font-semibold text-zinc-900 text-sm leading-snug">{item.name}</p>
-                        <p className="text-[11px] text-zinc-400 font-medium mt-0.5">{item.category}</p>
+                        <p className="font-semibold text-slate-900 text-sm leading-snug">{item.name}</p>
+                        <p className="text-[11px] text-slate-400 font-medium mt-0.5">{item.category}</p>
                       </div>
                     </div>
                   </td>
@@ -110,8 +110,8 @@ export default function InventoryItemTable({ items, onAdjust, onCompareSuppliers
                   {/* Branch */}
                   {showOutletColumn && (
                     <td className="px-4 py-3.5 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5 rounded-md bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-600">
-                        <Building2 className="h-3 w-3 text-zinc-400 shrink-0" />
+                      <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+                        <Building2 className="h-3 w-3 text-slate-400 shrink-0" />
                         <span className="truncate max-w-[140px]">{item.outlet?.name || "Main Branch"}</span>
                       </span>
                     </td>
@@ -121,7 +121,7 @@ export default function InventoryItemTable({ items, onAdjust, onCompareSuppliers
                   <td className="px-4 py-3.5 text-center whitespace-nowrap">
                     <span className={`text-sm tabular-nums ${qtyStyle}`}>
                       {current}{" "}
-                      <span className="text-xs font-normal text-zinc-400">{item.unit}</span>
+                      <span className="text-xs font-normal text-slate-400">{item.unit}</span>
                     </span>
                   </td>
 
@@ -149,7 +149,7 @@ export default function InventoryItemTable({ items, onAdjust, onCompareSuppliers
                         <button
                           id={`update-btn-${item.id}`}
                           onClick={() => onAdjust(item)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-600 hover:border-zinc-800 hover:bg-zinc-900 hover:text-white transition-all duration-150 shadow-sm"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-800 hover:bg-slate-900 hover:text-white transition-all duration-150 shadow-sm"
                         >
                           <Sliders className="h-3.5 w-3.5" />
                           Update
@@ -165,7 +165,7 @@ export default function InventoryItemTable({ items, onAdjust, onCompareSuppliers
       </div>
 
       {/* ── Mobile Card View ── */}
-      <div className="sm:hidden divide-y divide-zinc-100">
+      <div className="sm:hidden divide-y divide-slate-100">
         {paginatedItems.map((item) => {
           const current = item.currentStock || 0;
           const threshold = item.reorderThreshold || 0;
@@ -198,13 +198,13 @@ export default function InventoryItemTable({ items, onAdjust, onCompareSuppliers
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className={`h-2 w-2 rounded-full shrink-0 ${dotMap[status]}`} />
-                  <p className="font-semibold text-zinc-900 text-sm truncate">{item.name}</p>
+                  <p className="font-semibold text-slate-900 text-sm truncate">{item.name}</p>
                 </div>
                 <div className="flex items-center gap-2 mt-1 pl-4">
-                  <p className="text-[11px] text-zinc-400">{item.category}</p>
-                  <span className="text-zinc-300">·</span>
-                  <p className="text-xs font-semibold text-zinc-700">
-                    {current} <span className="font-normal text-zinc-400">{item.unit}</span>
+                  <p className="text-[11px] text-slate-400">{item.category}</p>
+                  <span className="text-slate-300">·</span>
+                  <p className="text-xs font-semibold text-slate-700">
+                    {current} <span className="font-normal text-slate-400">{item.unit}</span>
                   </p>
                   <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badgeMap[status]}`}>
                     {labelMap[status]}
@@ -225,7 +225,7 @@ export default function InventoryItemTable({ items, onAdjust, onCompareSuppliers
                   )}
                   <button
                     onClick={() => onAdjust(item)}
-                    className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-900 hover:text-white hover:border-zinc-900 transition-all"
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all"
                   >
                     Update
                   </button>
@@ -237,7 +237,7 @@ export default function InventoryItemTable({ items, onAdjust, onCompareSuppliers
       </div>
 
       {/* ── Pagination Bar ── */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-5 py-3 bg-zinc-50 border-t border-zinc-200 text-xs text-zinc-500">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-5 py-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-500">
         <div className="flex items-center gap-2">
           <span>Show</span>
           <select
@@ -246,7 +246,7 @@ export default function InventoryItemTable({ items, onAdjust, onCompareSuppliers
               setPageSize(Number(e.target.value));
               setCurrentPage(1);
             }}
-            className="rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs font-semibold text-zinc-800 focus:outline-none"
+            className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-800 focus:outline-none"
           >
             <option value={5}>5</option>
             <option value={10}>10</option>
@@ -254,7 +254,7 @@ export default function InventoryItemTable({ items, onAdjust, onCompareSuppliers
             <option value={50}>50</option>
           </select>
           <span>per page</span>
-          <span className="text-zinc-300 mx-1">|</span>
+          <span className="text-slate-300 mx-1">|</span>
           <span>
             {startIndex + 1}–{Math.min(startIndex + pageSize, items.length)} of {items.length}
           </span>
@@ -264,17 +264,17 @@ export default function InventoryItemTable({ items, onAdjust, onCompareSuppliers
           <button
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
             disabled={safeCurrentPage === 1}
-            className="rounded-md border border-zinc-200 bg-white p-1.5 text-zinc-500 hover:bg-zinc-100 disabled:opacity-40 transition-colors"
+            className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-40 transition-colors"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </button>
-          <span className="px-3 font-medium text-zinc-600">
+          <span className="px-3 font-medium text-slate-600">
             {safeCurrentPage} / {totalPages}
           </span>
           <button
             onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
             disabled={safeCurrentPage >= totalPages}
-            className="rounded-md border border-zinc-200 bg-white p-1.5 text-zinc-500 hover:bg-zinc-100 disabled:opacity-40 transition-colors"
+            className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-40 transition-colors"
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </button>

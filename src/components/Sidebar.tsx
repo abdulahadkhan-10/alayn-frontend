@@ -291,7 +291,7 @@ function SidebarComponent({ isCollapsed = false, onToggleCollapse }: SidebarProp
       {/* ── Brand Header & Collapse Control ───────── */}
       <div
         className={cn(
-          "relative flex h-16 shrink-0 items-center bg-white border-b border-gray-200 border-r border-gray-200 transition-all duration-200 ease-out",
+          "relative flex h-16 shrink-0 items-center bg-white border-b border-slate-200 border-r border-slate-200 transition-all duration-200 ease-out",
           isCollapsed ? "justify-center px-2" : "justify-between px-4"
         )}
       >
@@ -501,17 +501,17 @@ function SidebarComponent({ isCollapsed = false, onToggleCollapse }: SidebarProp
       {mounted &&
         createPortal(
           <TModal open={showLogoutModal} className="z-[100] bg-black/60 backdrop-blur-sm">
-            <div className="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl border border-gray-100 mx-4">
+            <div className="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl border border-slate-100 mx-4">
               <div className="flex items-center gap-3 mb-4">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-[#D3232A]">
                   <LogOut className="h-6 w-6" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-bold text-gray-900">Sign Out</h3>
-                  <p className="text-sm text-gray-500">Are you sure you want to sign out?</p>
+                  <h3 className="text-xl font-bold text-slate-900">Sign Out</h3>
+                  <p className="text-sm text-slate-500">Are you sure you want to sign out?</p>
                 </div>
               </div>
-              <p className="text-sm text-gray-600 mb-6">
+              <p className="text-sm text-slate-600 mb-6">
                 You will need to log back in to access the Alayn Operating System. Any unsaved changes on your current screen might be lost.
               </p>
               {unsyncedBills > 0 && (
@@ -525,7 +525,7 @@ function SidebarComponent({ isCollapsed = false, onToggleCollapse }: SidebarProp
                   type="button"
                   disabled={isLoggingOut}
                   onClick={() => setShowLogoutModal(false)}
-                  className="px-4 py-2.5 rounded-xl text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 transition-colors disabled:opacity-50"
+                  className="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors disabled:opacity-50"
                 >
                   Cancel
                 </button>

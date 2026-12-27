@@ -189,7 +189,11 @@ export function BranchProvider({ children }: { children: React.ReactNode }) {
   };
 
   const refreshBranches = async () => {
-    await refetch();
+    try {
+      await refetch();
+    } catch {
+      // refetch only throws when the list has not started loading yet; it is about to load fresh anyway
+    }
   };
 
   return (

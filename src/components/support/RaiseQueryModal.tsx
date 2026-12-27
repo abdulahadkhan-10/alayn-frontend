@@ -71,14 +71,14 @@ export default function RaiseQueryModal({ isOpen, onClose, userRole, activeOutle
 
   return (
     <div className={cn("t-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto", stateClass)}>
-      <div className={cn("t-modal w-full max-w-lg bg-white rounded-xl shadow-xl overflow-hidden border border-gray-200 my-8", stateClass)}>
+      <div className={cn("t-modal w-full max-w-lg bg-white rounded-xl shadow-xl overflow-hidden border border-slate-200 my-8", stateClass)}>
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 bg-gray-50">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
           <div>
-            <h3 className="text-lg font-bold text-gray-900">
+            <h3 className="text-lg font-bold text-slate-900">
               {isManager ? "Raise Concern to Business Owner" : "Submit Query / Concern"}
             </h3>
-            <p className="text-xs text-gray-500 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               {isManager
                 ? "Report operational concerns directly to business leadership."
                 : "Your concern will be routed to your branch manager and business owner."}
@@ -86,7 +86,7 @@ export default function RaiseQueryModal({ isOpen, onClose, userRole, activeOutle
           </div>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 p-1 rounded-lg transition-colors cursor-pointer"
+            className="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition-colors cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -104,20 +104,20 @@ export default function RaiseQueryModal({ isOpen, onClose, userRole, activeOutle
           {/* Branch Outlet Selector (if available) */}
           {outlets.length > 0 && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center gap-1.5">
-                <Building2 className="h-4 w-4 text-gray-400" />
+              <label className="block text-sm font-medium text-slate-700 mb-1 flex items-center gap-1.5">
+                <Building2 className="h-4 w-4 text-slate-400" />
                 Branch / Outlet Location
               </label>
               <select
                 value={selectedOutletId}
                 onChange={(e) => setSelectedOutletId(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#D3232A]/20 focus:border-[#D3232A] bg-white cursor-pointer"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D3232A]/20 focus:border-[#D3232A] bg-white cursor-pointer"
               >
-                <option value="" className="text-gray-500">
+                <option value="" className="text-slate-500">
                   Select Location (Default Current Branch)
                 </option>
                 {outlets.map((o: any) => (
-                  <option key={o.id} value={o.id} className="text-gray-900">
+                  <option key={o.id} value={o.id} className="text-slate-900">
                     {o.name} ({o.city})
                   </option>
                 ))}
@@ -127,14 +127,14 @@ export default function RaiseQueryModal({ isOpen, onClose, userRole, activeOutle
 
           {/* Category Selector */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">Category</label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#D3232A]/20 focus:border-[#D3232A] bg-white cursor-pointer"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D3232A]/20 focus:border-[#D3232A] bg-white cursor-pointer"
             >
               {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat} className="text-gray-900">
+                <option key={cat} value={cat} className="text-slate-900">
                   {cat}
                 </option>
               ))}
@@ -143,7 +143,7 @@ export default function RaiseQueryModal({ isOpen, onClose, userRole, activeOutle
 
           {/* Priority Toggle */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Urgency / Priority</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">Urgency / Priority</label>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
@@ -152,7 +152,7 @@ export default function RaiseQueryModal({ isOpen, onClose, userRole, activeOutle
                   "flex items-center justify-center gap-2 rounded-lg border py-2.5 text-xs font-semibold transition-all cursor-pointer",
                   priority === "NORMAL"
                     ? "border-blue-300 bg-blue-50 text-blue-700 shadow-xs"
-                    : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
                 )}
               >
                 <Sparkles className="h-4 w-4" />
@@ -165,7 +165,7 @@ export default function RaiseQueryModal({ isOpen, onClose, userRole, activeOutle
                   "flex items-center justify-center gap-2 rounded-lg border py-2.5 text-xs font-semibold transition-all cursor-pointer",
                   priority === "HIGH"
                     ? "border-rose-300 bg-rose-50 text-rose-700 shadow-xs"
-                    : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
                 )}
               >
                 <ShieldAlert className="h-4 w-4" />
@@ -176,7 +176,7 @@ export default function RaiseQueryModal({ isOpen, onClose, userRole, activeOutle
 
           {/* Description */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-slate-700 mb-1">
               Details & Explanation
             </label>
             <textarea
@@ -184,16 +184,16 @@ export default function RaiseQueryModal({ isOpen, onClose, userRole, activeOutle
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Describe your question, issue, or concern clearly..."
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#D3232A]/20 focus:border-[#D3232A]"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D3232A]/20 focus:border-[#D3232A]"
             />
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-gray-100">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 border border-gray-300 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
+              className="px-4 py-2.5 border border-slate-300 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
             >
               Cancel
             </button>

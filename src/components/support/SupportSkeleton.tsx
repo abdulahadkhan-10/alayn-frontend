@@ -13,7 +13,7 @@ export default function SupportSkeleton() {
           {[1, 2, 3, 4].map((idx) => (
             <div
               key={idx}
-              className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-3"
+              className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3"
             >
               <div className="flex justify-between items-center">
                 <Skeleton width={90} height={14} borderRadius={4} />
@@ -25,7 +25,7 @@ export default function SupportSkeleton() {
         </div>
 
         {/* Filter & Search Bar Skeleton */}
-        <div className="flex flex-col sm:flex-row gap-4 bg-white p-4 rounded-xl border border-gray-200 shadow-sm items-center justify-between">
+        <div className="flex flex-col sm:flex-row gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-sm items-center justify-between">
           <div className="flex-1 w-full">
             <Skeleton height={40} borderRadius={8} />
           </div>
@@ -39,7 +39,7 @@ export default function SupportSkeleton() {
           {[1, 2, 3, 4, 5].map((row) => (
             <div
               key={row}
-              className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm space-y-3"
+              className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3"
             >
               <div className="flex justify-between items-center flex-wrap gap-2">
                 <div className="flex items-center gap-2">
@@ -55,7 +55,7 @@ export default function SupportSkeleton() {
                 <Skeleton width="95%" height={14} borderRadius={4} />
               </div>
 
-              <div className="pt-3 border-t border-gray-100 flex justify-between items-center">
+              <div className="pt-3 border-t border-slate-100 flex justify-between items-center">
                 <Skeleton width={150} height={14} borderRadius={4} />
                 <Skeleton width={100} height={14} borderRadius={4} />
               </div>

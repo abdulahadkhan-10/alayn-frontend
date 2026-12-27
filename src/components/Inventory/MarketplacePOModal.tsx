@@ -142,22 +142,22 @@ export default function MarketplacePOModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="marketplace-po-title"
-      className="w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-zinc-200 overflow-hidden flex flex-col max-h-[85vh]"
+      className="w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[85vh]"
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-7 py-5 border-b border-zinc-100 bg-white shrink-0">
+      <div className="flex items-center justify-between px-7 py-5 border-b border-slate-100 bg-white shrink-0">
         <div>
-          <h2 id="marketplace-po-title" className="text-lg font-semibold text-zinc-900 tracking-tight">
+          <h2 id="marketplace-po-title" className="text-lg font-semibold text-slate-900 tracking-tight">
             Create Purchase Order
           </h2>
-          <p className="text-xs text-zinc-400 mt-0.5 flex items-center gap-1">
+          <p className="text-xs text-slate-400 mt-0.5 flex items-center gap-1">
             <Store className="h-3.5 w-3.5" /> {supplier.name} · Marketplace supplier
           </p>
         </div>
         <button
           onClick={onClose}
           aria-label="Close modal"
-          className="h-8 w-8 flex items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 transition-colors"
+          className="h-8 w-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
         >
           <X className="h-4 w-4" />
         </button>
@@ -180,14 +180,14 @@ export default function MarketplacePOModal({
           )}
 
           {lines.length === 0 ? (
-            <div className="py-12 text-center border border-dashed border-zinc-200 rounded-xl bg-zinc-50/50">
-              <p className="text-xs font-medium text-zinc-500">No items left in this order</p>
-              <p className="text-[11px] text-zinc-400 mt-1">Close this window and tick items on the supplier&apos;s card</p>
+            <div className="py-12 text-center border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
+              <p className="text-xs font-medium text-slate-500">No items left in this order</p>
+              <p className="text-[11px] text-slate-400 mt-1">Close this window and tick items on the supplier&apos;s card</p>
             </div>
           ) : (
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-zinc-200 text-zinc-400 text-[11px] font-semibold uppercase tracking-wider">
+                <tr className="border-b border-slate-200 text-slate-400 text-[11px] font-semibold uppercase tracking-wider">
                   <th className="pb-3 w-3/12">Supplier Item</th>
                   <th className="pb-3 w-4/12">Goes Into Your Inventory Item</th>
                   <th className="pb-3 text-center w-2/12">Quantity</th>
@@ -195,7 +195,7 @@ export default function MarketplacePOModal({
                   <th className="pb-3 w-1/12"></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-100">
+              <tbody className="divide-y divide-slate-100">
                 {lines.map((line) => {
                   const { catalogItem } = line;
                   const linkedItem = inventoryItems.find((i) => i.id === line.inventoryItemId);
@@ -205,8 +205,8 @@ export default function MarketplacePOModal({
                   return (
                     <tr key={catalogItem.id} className="align-top">
                       <td className="py-3.5 pr-3">
-                        <p className="font-medium text-zinc-900 text-sm leading-snug">{catalogItem.name}</p>
-                        <p className="text-[11px] text-zinc-400">
+                        <p className="font-medium text-slate-900 text-sm leading-snug">{catalogItem.name}</p>
+                        <p className="text-[11px] text-slate-400">
                           ₹{(catalogItem.pricePaise / 100).toFixed(2)} / {catalogItem.unit} · Min {min} {catalogItem.unit}
                         </p>
                       </td>
@@ -215,8 +215,8 @@ export default function MarketplacePOModal({
                           <select
                             value={line.inventoryItemId}
                             onChange={(e) => updateLine(catalogItem.id, { inventoryItemId: e.target.value })}
-                            className={`w-full appearance-none rounded-xl border bg-white px-3 py-2 pr-8 text-xs font-medium text-zinc-900 focus:border-zinc-800 focus:outline-none shadow-xs ${
-                              line.inventoryItemId ? "border-zinc-300" : "border-amber-300"
+                            className={`w-full appearance-none rounded-xl border bg-white px-3 py-2 pr-8 text-xs font-medium text-slate-900 focus:border-slate-800 focus:outline-none shadow-xs ${
+                              line.inventoryItemId ? "border-slate-300" : "border-amber-300"
                             }`}
                           >
                             <option value="">Choose an inventory item…</option>
@@ -226,7 +226,7 @@ export default function MarketplacePOModal({
                               </option>
                             ))}
                           </select>
-                          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+                          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                         </div>
                         {!line.inventoryItemId && (
                           <button
@@ -250,18 +250,18 @@ export default function MarketplacePOModal({
                         )}
                       </td>
                       <td className="py-3.5 px-2 text-center">
-                        <div className="inline-flex items-center gap-1 border border-zinc-200 rounded-lg bg-white px-2 py-1">
+                        <div className="inline-flex items-center gap-1 border border-slate-200 rounded-lg bg-white px-2 py-1">
                           <QuantityInput
                             value={line.quantity}
                             min={min || 1}
                             onChange={(quantity) => updateLine(catalogItem.id, { quantity })}
                             aria-label={`${catalogItem.name} quantity in ${catalogItem.unit}`}
-                            className="w-14 text-center text-xs font-semibold text-zinc-900 focus:outline-none"
+                            className="w-14 text-center text-xs font-semibold text-slate-900 focus:outline-none"
                           />
-                          <span className="text-[11px] text-zinc-400 font-medium">{catalogItem.unit}</span>
+                          <span className="text-[11px] text-slate-400 font-medium">{catalogItem.unit}</span>
                         </div>
                       </td>
-                      <td className="py-3.5 pl-3 text-right font-semibold text-zinc-900 tabular-nums">
+                      <td className="py-3.5 pl-3 text-right font-semibold text-slate-900 tabular-nums">
                         ₹
                         {((line.quantity * catalogItem.pricePaise) / 100).toLocaleString("en-IN", {
                           minimumFractionDigits: 2,
@@ -271,7 +271,7 @@ export default function MarketplacePOModal({
                         <button
                           type="button"
                           onClick={() => removeLine(catalogItem.id)}
-                          className="h-7 w-7 inline-flex items-center justify-center text-zinc-300 hover:text-rose-600 rounded-md transition-colors"
+                          className="h-7 w-7 inline-flex items-center justify-center text-slate-300 hover:text-rose-600 rounded-md transition-colors"
                           title="Remove item"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -286,11 +286,11 @@ export default function MarketplacePOModal({
         </div>
 
         {/* Footer */}
-        <div className="px-7 py-4 bg-zinc-50 border-t border-zinc-200 flex items-center justify-between gap-4 shrink-0">
+        <div className="px-7 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-4 shrink-0">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 block">Total Amount</span>
-            <span className="text-xl font-bold text-zinc-900 flex items-center gap-0.5 mt-0.5">
-              <IndianRupee className="h-4 w-4 text-zinc-500" />
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block">Total Amount</span>
+            <span className="text-xl font-bold text-slate-900 flex items-center gap-0.5 mt-0.5">
+              <IndianRupee className="h-4 w-4 text-slate-500" />
               {(totalPaise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
           </div>
@@ -299,7 +299,7 @@ export default function MarketplacePOModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-zinc-200 bg-white px-5 py-2.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 transition-colors"
+              className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 transition-colors"
             >
               Cancel
             </button>

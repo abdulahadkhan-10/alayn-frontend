@@ -21,11 +21,11 @@ export default function MetricCard({
   progressValue 
 }: MetricCardProps) {
   return (
-    <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm flex flex-col justify-between transition-all hover:shadow-md relative overflow-hidden">
+    <div className="rounded-xl border border-slate-100 bg-white p-6 shadow-sm flex flex-col justify-between transition-all hover:shadow-md relative overflow-hidden">
       <div>
-        <h3 className="text-xs font-bold tracking-wider text-gray-500 uppercase">{title}</h3>
+        <h3 className="text-xs font-bold tracking-wider text-slate-500 uppercase">{title}</h3>
         <div className="mt-3 flex items-baseline gap-2">
-          <span className="text-3xl font-extrabold text-gray-900">{value}</span>
+          <span className="text-3xl font-extrabold text-slate-900">{value}</span>
           {trend && (
             <span
               className={cn(
@@ -34,7 +34,7 @@ export default function MetricCard({
                   ? "text-emerald-600 bg-emerald-50"
                   : trendType === "negative"
                   ? "text-red-600 bg-red-50"
-                  : "text-gray-600 bg-gray-50"
+                  : "text-slate-600 bg-slate-50"
               )}
             >
               {trend}
@@ -46,17 +46,17 @@ export default function MetricCard({
       {/* Progress or bar at bottom */}
       {hasProgress && progressValue !== undefined ? (
         <div className="mt-6">
-          <div className="h-1.5 w-full rounded-full bg-gray-100 overflow-hidden">
+          <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
             <div 
               className="h-full rounded-full bg-emerald-500" 
               style={{ width: `${progressValue}%` }} 
             />
           </div>
-          {subtext && <p className="mt-1 text-xs text-gray-400 font-semibold">{subtext}</p>}
+          {subtext && <p className="mt-1 text-xs text-slate-400 font-semibold">{subtext}</p>}
         </div>
       ) : (
         <div className="mt-6 flex flex-col gap-1">
-          <div className="w-full h-1 bg-gray-100 rounded-full overflow-hidden">
+          <div className="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
             <div 
               className={cn(
                 "h-full w-2/3 rounded-full",
@@ -64,7 +64,7 @@ export default function MetricCard({
               )}
             />
           </div>
-          {subtext && <p className="text-xs text-gray-400 font-semibold">{subtext}</p>}
+          {subtext && <p className="text-xs text-slate-400 font-semibold">{subtext}</p>}
         </div>
       )}
     </div>

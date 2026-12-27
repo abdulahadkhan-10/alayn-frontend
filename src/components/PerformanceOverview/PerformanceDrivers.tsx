@@ -16,7 +16,7 @@ export default function PerformanceDrivers() {
             <div className="text-xs font-bold text-emerald-400 tracking-wider uppercase mb-1">
               Positive Trend
             </div>
-            <p className="text-sm text-gray-200 leading-snug mb-3">
+            <p className="text-sm text-slate-200 leading-snug mb-3">
               Dinner sales increased <span className="font-bold text-white">14%</span> across London Soho locations this week.
             </p>
             <a href="#" className="text-xs font-semibold text-emerald-400 flex items-center gap-1 group-hover:gap-2 transition-all">
@@ -29,7 +29,7 @@ export default function PerformanceDrivers() {
             <div className="text-xs font-bold text-red-400 tracking-wider uppercase mb-1">
               Negative Variance
             </div>
-            <p className="text-sm text-gray-200 leading-snug mb-3">
+            <p className="text-sm text-slate-200 leading-snug mb-3">
               Delivery revenue declined <span className="font-bold text-white">6.2%</span> in Manchester due to aggregator downtime.
             </p>
             <a href="#" className="text-xs font-semibold text-emerald-400 flex items-center gap-1 group-hover:gap-2 transition-all">

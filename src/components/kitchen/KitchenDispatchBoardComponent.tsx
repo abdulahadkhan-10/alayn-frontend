@@ -1,5 +1,7 @@
 "use client";
 
+import PageHeader from "@/components/common/PageHeader";
+import SkeletonCard from "@/components/ui/SkeletonCard";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   useGetKitchenTicketsQuery,
@@ -7,7 +9,6 @@ import {
   Order,
 } from "@/redux/slices/orderApiSlice";
 import {
-  ChefHat,
   Clock,
   CheckCircle2,
   Flame,
@@ -21,7 +22,6 @@ import {
   Layers,
   Monitor,
 } from "lucide-react";
-import DashboardLayout from "../layout/DashboardLayout";
 import { CancelledOrdersTray, CancelledItemsTray, CANCEL_RETENTION_SECONDS } from "./CancellationAlerts";
 import { useBranch } from "@/lib/BranchContext";
 import { useSocket } from "@/lib/useSocket";
@@ -249,23 +249,19 @@ export default function KitchenDispatchBoardComponent() {
   }, [tickets, dismissedCancelledIds, now]);
 
   const columns: { title: string; status: Order["status"]; color: string; buttonColor: string; icon: any }[] = [
-    { title: "Sent to Kitchen", status: "SENT_TO_KITCHEN", color: "border-gray-200 text-gray-800 bg-white", buttonColor: "bg-[#1B2A4A] hover:bg-black text-white", icon: Clock },
+    { title: "Sent to Kitchen", status: "SENT_TO_KITCHEN", color: "border-slate-200 text-slate-800 bg-white", buttonColor: "bg-[#1B2A4A] hover:bg-black text-white", icon: Clock },
     { title: "In Preparation", status: "PREPARING", color: "border-amber-300 text-amber-800 bg-amber-50", buttonColor: "bg-amber-500 hover:bg-amber-600 text-white", icon: Flame },
     { title: "Ready for Pickup", status: "READY", color: "border-emerald-300 text-emerald-800 bg-emerald-50", buttonColor: "bg-emerald-600 hover:bg-emerald-700 text-white", icon: CheckCircle2 },
   ];
 
   return (
-    <DashboardLayout>
-      <div className="p-4 sm:p-6 max-w-[1900px] mx-auto space-y-5 bg-[#F4F5F8] min-h-screen text-[#1B2A4A]">
+    <>
+      <div className="max-w-[1900px] mx-auto space-y-6 text-[#1B2A4A]">
         {/* Top Header */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-2xl border border-gray-200 shadow-sm">
-          <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-black text-[#1B2A4A] flex items-center gap-2">
-                <ChefHat className="w-6 h-6 text-[#D3232A]" />
-                Kitchen Operations & KOT Board
-              </h1>
-              {/* Active Kitchen Mode Badge */}
+        <PageHeader
+          title="Kitchen Operations & KOT Board"
+          subtitle="Real-time kitchen order tickets. Cancelled orders stay visible for 3 minutes."
+          badge={
               <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border flex items-center gap-1.5 ${
                 kitchenMode === "KOT"
                   ? "bg-blue-50 text-blue-800 border-blue-200"
@@ -290,16 +286,12 @@ export default function KitchenDispatchBoardComponent() {
                   </>
                 )}
               </span>
-            </div>
-            <p className="text-gray-500 text-xs font-medium mt-1">
-              Real-time kitchen order ticket dispatch. Automatic 3-minute cancel retention active.
-            </p>
-          </div>
-
+          }
+          actions={
           <div className="flex items-center gap-2">
             <button
               onClick={() => playKitchenChime(false)}
-              className="p-2 border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              className="p-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
               title="Test Order Bell Sound"
             >
               <Bell className="w-3.5 h-3.5 text-amber-500" />
@@ -315,13 +307,14 @@ export default function KitchenDispatchBoardComponent() {
             </button>
             <button
               onClick={() => refetch()}
-              className="px-3.5 py-2 bg-gray-100 hover:bg-gray-200 text-[#1B2A4A] rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer"
+              className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-[#1B2A4A] rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? "animate-spin text-[#D3232A]" : ""}`} />
               {isFetching ? "Syncing..." : "Refresh Feed"}
             </button>
           </div>
-        </div>
+          }
+        />
 
         {/* Operational Notice if KOT Only Mode */}
         {kitchenMode === "KOT" && (
@@ -401,7 +394,7 @@ export default function KitchenDispatchBoardComponent() {
             return (
               <div
                 key={col.status}
-                className="bg-gray-200/80 border-2 border-gray-300 rounded-xl p-3 flex flex-col min-h-[700px] shadow-[inset_0_2px_8px_rgba(0,0,0,0.04)]"
+                className="bg-slate-200/80 border-2 border-slate-300 rounded-xl p-3 flex flex-col min-h-[700px] shadow-[inset_0_2px_8px_rgba(0,0,0,0.04)]"
               >
                 {/* Column Header */}
                 <div className="flex justify-between items-center pb-3 mb-3 border-b-2 border-black/10">
@@ -411,7 +404,7 @@ export default function KitchenDispatchBoardComponent() {
                     </span>
                     <h3 className="font-black text-[#1B2A4A] text-sm tracking-wider uppercase">{col.title}</h3>
                   </div>
-                  <span className="text-xs px-2.5 py-0.5 bg-white text-[#1B2A4A] font-black rounded-full border border-gray-300 shadow-xs font-mono">
+                  <span className="text-xs px-2.5 py-0.5 bg-white text-[#1B2A4A] font-black rounded-full border border-slate-300 shadow-xs font-mono">
                     {colTickets.length}
                   </span>
                 </div>
@@ -420,12 +413,12 @@ export default function KitchenDispatchBoardComponent() {
                 <div className="flex-1 overflow-y-auto space-y-3.5 pr-1 scrollbar-none">
                   {isLoading ? (
                     [1, 2].map((n) => (
-                      <div key={n} className="h-48 bg-white animate-pulse rounded-xl border border-gray-200 shadow-xs" />
+                      <SkeletonCard key={n} className="h-48" />
                     ))
                   ) : colTickets.length === 0 ? (
-                    <div className="h-44 flex flex-col items-center justify-center text-gray-400 border-2 border-dashed border-gray-300 bg-white/50 rounded-xl">
+                    <div className="h-44 flex flex-col items-center justify-center text-slate-400 border-2 border-dashed border-slate-300 bg-white/50 rounded-xl">
                       <Utensils className="w-8 h-8 mb-2 opacity-20" />
-                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest font-mono">Station Clear</p>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono">Station Clear</p>
                     </div>
                   ) : (
                     colTickets.map((ticket) => {
@@ -439,15 +432,15 @@ export default function KitchenDispatchBoardComponent() {
                       return (
                         <div
                           key={ticket.id}
-                          className="bg-white border border-gray-300 rounded-xl p-3.5 space-y-3 shadow-sm hover:shadow-md transition-all"
+                          className="bg-white border border-slate-300 rounded-xl p-3.5 space-y-3 shadow-sm hover:shadow-md transition-all"
                         >
                           {/* Ticket Header */}
-                          <div className="flex justify-between items-start pb-2.5 border-b-2 border-dashed border-gray-200">
+                          <div className="flex justify-between items-start pb-2.5 border-b-2 border-dashed border-slate-200">
                             <div className="flex flex-col pr-2">
                               <span className="text-sm font-black text-[#1B2A4A] tracking-normal leading-tight break-all">
                                 {ticketOrderNo} {maxKotNo > 1 && <span className="text-rose-600 ml-1 inline-block font-black text-xs">(KOT #{maxKotNo})</span>}
                               </span>
-                              <span className="text-xs text-gray-600 font-extrabold uppercase tracking-wide mt-1">
+                              <span className="text-xs text-slate-600 font-extrabold uppercase tracking-wide mt-1">
                                 {ticket.appOrder ? (
                                   <span className="text-[#1B2A4A] font-black text-sm">{appOrderLabel(ticket.appOrder)}</span>
                                 ) : (
@@ -460,7 +453,7 @@ export default function KitchenDispatchBoardComponent() {
                             </div>
                             <div className="flex flex-col items-end gap-1">
                               <div className="flex items-center gap-1.5">
-                                <span className="text-[9px] px-1.5 py-0.5 bg-gray-100 text-[#1B2A4A] font-black uppercase tracking-widest rounded-md border border-gray-300">
+                                <span className="text-[9px] px-1.5 py-0.5 bg-slate-100 text-[#1B2A4A] font-black uppercase tracking-widest rounded-md border border-slate-300">
                                   {ticketSource}
                                 </span>
                               </div>
@@ -473,7 +466,7 @@ export default function KitchenDispatchBoardComponent() {
                                   {age.label}
                                 </span>
                               )}
-                              <span className="text-[10px] text-gray-500 font-bold font-mono">
+                              <span className="text-[10px] text-slate-500 font-bold font-mono">
                                 {new Date(ticket.waitingSince).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                               </span>
                             </div>
@@ -487,8 +480,8 @@ export default function KitchenDispatchBoardComponent() {
                                 <div key={group.kotNo} className="space-y-2">
                                   {/* Several KOTs on one card: each shows how long it has waited */}
                                   {kotAge && (
-                                    <div className="flex items-center justify-between pt-1 border-t border-gray-100 first:border-t-0 first:pt-0">
-                                      <span className="text-[10px] font-black text-gray-500 uppercase tracking-widest">KOT #{group.kotNo}</span>
+                                    <div className="flex items-center justify-between pt-1 border-t border-slate-100 first:border-t-0 first:pt-0">
+                                      <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">KOT #{group.kotNo}</span>
                                       <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-black font-mono tabular-nums ${kotAge.tone}`}>
                                         <Clock className="w-2.5 h-2.5" />
                                         {kotAge.label}
@@ -554,9 +547,9 @@ export default function KitchenDispatchBoardComponent() {
                                       )}
 
                                       {item.notes && (
-                                        <div className="ml-7 bg-amber-100/60 border-l-2 border-amber-400 px-2 py-1 rounded-r-md">
-                                          <span className="text-[9px] text-amber-900 font-bold uppercase tracking-widest block opacity-75 mb-0.5">Prep Note</span>
-                                          <span className="text-[11px] text-amber-950 font-semibold">{item.notes}</span>
+                                        <div className="ml-7 rounded-md border border-amber-300 bg-amber-100/60 px-2 py-1">
+                                          <span className="block text-[11px] font-bold text-amber-900">Prep Note</span>
+                                          <span className="text-sm font-semibold text-amber-950">{item.notes}</span>
                                         </div>
                                       )}
                                     </div>
@@ -568,7 +561,7 @@ export default function KitchenDispatchBoardComponent() {
                           </div>
 
                           {/* Bottom Action Bump Button */}
-                          <div className="pt-2.5 border-t-2 border-dashed border-gray-200">
+                          <div className="pt-2.5 border-t-2 border-dashed border-slate-200">
                             <button
                               onClick={() => handleBumpStatus(ticket.id, ticket.status, !!ticket.appOrder)}
                               className={`w-full py-2.5 px-4 text-xs font-black flex items-center justify-center gap-2 rounded-xl transition shadow-sm hover:shadow-md cursor-pointer tracking-wider uppercase ${col.buttonColor}`}
@@ -591,6 +584,6 @@ export default function KitchenDispatchBoardComponent() {
 
 
       </div>
-    </DashboardLayout>
+    </>
   );
 }

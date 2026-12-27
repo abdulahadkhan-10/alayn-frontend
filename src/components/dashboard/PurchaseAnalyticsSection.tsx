@@ -20,15 +20,15 @@ const SUPPLIERS_PERF: SupplierPerf[] = [
 
 export const PurchaseAnalyticsSection = memo(function PurchaseAnalyticsSection() {
   return (
-    <div className="rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-2xs space-y-4">
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs space-y-4">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-100 pb-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
-          <h3 className="text-base font-bold text-zinc-900 tracking-tight">Purchase Orders &amp; Supplier Telemetry</h3>
-          <p className="text-xs text-zinc-400 font-medium">Order fulfillment rates, vendor lead times &amp; damaged goods tracking</p>
+          <h3 className="text-base font-bold text-slate-900 tracking-tight">Purchase Orders &amp; Supplier Telemetry</h3>
+          <p className="text-xs text-slate-400 font-medium">Order fulfillment rates, vendor lead times &amp; damaged goods tracking</p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-zinc-500 font-semibold">Active POs: 4 Pending · 1 Delayed</span>
+          <span className="text-xs text-slate-500 font-semibold">Active POs: 4 Pending · 1 Delayed</span>
         </div>
       </div>
 
@@ -46,16 +46,16 @@ export const PurchaseAnalyticsSection = memo(function PurchaseAnalyticsSection()
           <span className="text-[10px] font-bold uppercase tracking-wider block text-emerald-600">Completed (MTD)</span>
           <span className="text-xl font-extrabold mt-0.5 block">28 Orders</span>
         </div>
-        <div className="p-3 rounded-xl bg-zinc-100 border border-zinc-200 text-zinc-800">
-          <span className="text-[10px] font-bold uppercase tracking-wider block text-zinc-400">Damaged Goods Rate</span>
+        <div className="p-3 rounded-xl bg-slate-100 border border-slate-200 text-slate-800">
+          <span className="text-[10px] font-bold uppercase tracking-wider block text-slate-400">Damaged Goods Rate</span>
           <span className="text-xl font-extrabold mt-0.5 block">0.4%</span>
         </div>
       </div>
 
       {/* Supplier Performance Table */}
-      <div className="overflow-x-auto rounded-xl border border-zinc-200">
+      <div className="overflow-x-auto rounded-xl border border-slate-200">
         <table className="w-full text-left text-xs border-collapse">
-          <thead className="bg-zinc-50 text-zinc-400 font-semibold uppercase tracking-wider text-[11px] border-b border-zinc-200">
+          <thead className="bg-slate-50 text-slate-400 font-semibold uppercase tracking-wider text-[11px] border-b border-slate-200">
             <tr>
               <th className="px-4 py-3">Supplier Name</th>
               <th className="px-4 py-3">Category</th>
@@ -65,14 +65,14 @@ export const PurchaseAnalyticsSection = memo(function PurchaseAnalyticsSection()
               <th className="px-4 py-3 text-center">Status</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-100">
+          <tbody className="divide-y divide-slate-100">
             {SUPPLIERS_PERF.map((sup, i) => (
-              <tr key={i} className="hover:bg-zinc-50/60 transition-colors">
-                <td className="px-4 py-3 font-semibold text-zinc-900">{sup.name}</td>
-                <td className="px-4 py-3 text-zinc-500 font-medium">{sup.category}</td>
-                <td className="px-4 py-3 text-center font-bold text-zinc-800">{sup.avgDeliveryHours} hrs</td>
+              <tr key={i} className="hover:bg-slate-50/60 transition-colors">
+                <td className="px-4 py-3 font-semibold text-slate-900">{sup.name}</td>
+                <td className="px-4 py-3 text-slate-500 font-medium">{sup.category}</td>
+                <td className="px-4 py-3 text-center font-bold text-slate-800">{sup.avgDeliveryHours} hrs</td>
                 <td className="px-4 py-3 text-center font-semibold text-emerald-700">{sup.fulfillmentPct}%</td>
-                <td className="px-4 py-3 text-center font-medium text-zinc-600">{sup.damagedPct}%</td>
+                <td className="px-4 py-3 text-center font-medium text-slate-600">{sup.damagedPct}%</td>
                 <td className="px-4 py-3 text-center">
                   <span
                     className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${

@@ -2,7 +2,6 @@
 
 import { useTabsPill } from "@/lib/useTabsPill";
 import React, { useState, useMemo, useEffect } from "react";
-import DashboardLayout from "../layout/DashboardLayout";
 import PageHeader from "@/components/common/PageHeader";
 import WorkforceHeaderNav from "./WorkforceHeaderNav";
 import WorkforceSkeleton from "./WorkforceSkeleton";
@@ -172,6 +171,7 @@ export default function ShiftSchedulerPage() {
   // Matrix View State
   const [selectedMonthDate, setSelectedMonthDate] = useState<Date>(() => new Date()); // Default Today
   const [viewRange, setViewRange] = useState<"7" | "14" | "30">("7");
+  const rangeBarRef = useTabsPill(viewRange);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"roster" | "templates">("roster");
   const tabsBarRef = useTabsPill(activeTab);
@@ -652,17 +652,17 @@ export default function ShiftSchedulerPage() {
 
   if (isShiftsLoading || isEmpLoading) {
     return (
-      <DashboardLayout>
+      <>
         <div className="space-y-4">
           <WorkforceHeaderNav />
           <WorkforceSkeleton />
         </div>
-      </DashboardLayout>
+      </>
     );
   }
 
   return (
-    <DashboardLayout>
+    <>
       <div className="max-w-[1500px] mx-auto space-y-6">
         <PageHeader
           title="Staff Schedule"
@@ -754,27 +754,31 @@ export default function ShiftSchedulerPage() {
 
               {/* View Range Segment Control */}
               {activeTab === "roster" && (
-                <div className="flex items-center bg-slate-100 p-0.5 rounded border border-slate-200 text-xs">
+                <div ref={rangeBarRef} role="group" aria-label="Days shown" className="relative flex items-center bg-slate-100 p-0.5 rounded border border-slate-200 text-xs">
+                  <span className="t-tabs-pill shadow-2xs" aria-hidden="true" />
                   <button
+                    aria-pressed={viewRange === "7"}
                     onClick={() => setViewRange("7")}
-                    className={`px-2 py-0.5 rounded font-medium transition-all cursor-pointer ${
-                      viewRange === "7" ? "bg-white text-slate-900 font-semibold shadow-2xs" : "text-slate-600 hover:text-slate-900"
+                    className={`relative z-[1] px-2 py-0.5 rounded font-medium transition-colors cursor-pointer ${
+                      viewRange === "7" ? "text-slate-900 font-semibold" : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
                     7 days
                   </button>
                   <button
+                    aria-pressed={viewRange === "14"}
                     onClick={() => setViewRange("14")}
-                    className={`px-2 py-0.5 rounded font-medium transition-all cursor-pointer ${
-                      viewRange === "14" ? "bg-white text-slate-900 font-semibold shadow-2xs" : "text-slate-600 hover:text-slate-900"
+                    className={`relative z-[1] px-2 py-0.5 rounded font-medium transition-colors cursor-pointer ${
+                      viewRange === "14" ? "text-slate-900 font-semibold" : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
                     14 days
                   </button>
                   <button
+                    aria-pressed={viewRange === "30"}
                     onClick={() => setViewRange("30")}
-                    className={`px-2 py-0.5 rounded font-medium transition-all cursor-pointer ${
-                      viewRange === "30" ? "bg-white text-slate-900 font-semibold shadow-2xs" : "text-slate-600 hover:text-slate-900"
+                    className={`relative z-[1] px-2 py-0.5 rounded font-medium transition-colors cursor-pointer ${
+                      viewRange === "30" ? "text-slate-900 font-semibold" : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
                     Month
@@ -956,7 +960,7 @@ export default function ShiftSchedulerPage() {
                                                   e.stopPropagation();
                                                   openRosterModalForEmployee(emp.id);
                                                 }}
-                                                className="text-[9px] font-medium text-indigo-700 bg-indigo-50 border border-indigo-100 px-1 rounded cursor-pointer hover:bg-indigo-100"
+                                                className="text-[9px] font-medium text-blue-700 bg-blue-50 border border-blue-100 px-1 rounded cursor-pointer hover:bg-blue-100"
                                                 title="Weekly recurring roster"
                                               >
                                                 Weekly
@@ -1552,15 +1556,15 @@ export default function ShiftSchedulerPage() {
                       </div>
                     </div>
                     {editAssignmentData.isRecurring && (
-                      <span className="px-2 py-0.5 text-[10px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded">
+                      <span className="px-2 py-0.5 text-[10px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded">
                         Weekly Roster
                       </span>
                     )}
                   </div>
 
                   {editAssignmentData.isRecurring ? (
-                    <div className="p-3 bg-indigo-50/60 border border-indigo-200 rounded-lg space-y-2">
-                      <p className="text-indigo-900 text-xs leading-relaxed">
+                    <div className="p-3 bg-blue-50/60 border border-blue-200 rounded-lg space-y-2">
+                      <p className="text-blue-900 text-xs leading-relaxed">
                         This duty is automatically recurring from <strong>{editAssignmentData.employeeName}</strong>&apos;s weekly roster. To change or remove recurring shifts, use the weekly roster editor.
                       </p>
                       <button
@@ -1569,7 +1573,7 @@ export default function ShiftSchedulerPage() {
                           setShowEditAssignmentModal(false);
                           openRosterModalForEmployee(editAssignmentData.employeeId);
                         }}
-                        className="w-full py-2 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition-colors cursor-pointer"
+                        className="w-full py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors cursor-pointer"
                       >
                         Open Weekly Roster Editor
                       </button>
@@ -1960,6 +1964,6 @@ export default function ShiftSchedulerPage() {
         </TModal>
 
       </div>
-    </DashboardLayout>
+    </>
   );
 }

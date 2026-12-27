@@ -1,5 +1,7 @@
 "use client";
 
+import Skeleton from "react-loading-skeleton";
+import "react-loading-skeleton/dist/skeleton.css";
 import { TModal } from "@/components/ui/TModal";
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import {
@@ -40,7 +42,6 @@ import {
   RotateCcw,
   Check,
 } from "lucide-react";
-import DashboardLayout from "../layout/DashboardLayout";
 import PageHeader from "@/components/common/PageHeader";
 import { getImageUrl } from "@/lib/utils";
 import { useBranch } from "@/lib/BranchContext";
@@ -893,7 +894,7 @@ export default function MenuManagementComponent() {
 
 
   return (
-    <DashboardLayout>
+    <>
       <div className="max-w-[1500px] mx-auto space-y-6 text-[#1B2A4A]">
         {/* Top Header Card */}
         <PageHeader
@@ -1019,9 +1020,9 @@ export default function MenuManagementComponent() {
           <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Categories</p>
-              <h3 className="text-2xl font-extrabold text-indigo-600 mt-1">{metrics.catCount}</h3>
+              <h3 className="text-2xl font-extrabold text-[#1B2A4A] mt-1">{metrics.catCount}</h3>
             </div>
-            <div className="p-3 bg-indigo-50 text-indigo-600 rounded-lg">
+            <div className="p-3 bg-slate-100 text-slate-600 rounded-lg">
               <Layers className="w-5 h-5" />
             </div>
           </div>
@@ -1353,9 +1354,7 @@ export default function MenuManagementComponent() {
         {/* Content Body: Table View */}
         {isItemsLoading ? (
           <div className="bg-white border border-slate-200 rounded-xl p-8 space-y-3 shadow-xs">
-            {[1, 2, 3, 4, 5].map((n) => (
-              <div key={n} className="h-12 bg-slate-100 animate-pulse rounded-lg" />
-            ))}
+            <Skeleton count={6} height={48} borderRadius={8} className="mb-2" />
           </div>
         ) : totalDisplayedItems === 0 ? (
           <div className="bg-white border border-slate-200 rounded-xl p-12 text-center shadow-xs">
@@ -2453,6 +2452,6 @@ export default function MenuManagementComponent() {
           )}
         </TModal>
       </div>
-    </DashboardLayout>
+    </>
   );
 }

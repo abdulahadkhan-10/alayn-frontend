@@ -2,7 +2,6 @@
 
 import { TModal } from "@/components/ui/TModal";
 import React, { useState } from "react";
-import DashboardLayout from "../layout/DashboardLayout";
 import PageHeader from "@/components/common/PageHeader";
 import WorkforceHeaderNav from "./WorkforceHeaderNav";
 import WorkforceSkeleton from "./WorkforceSkeleton";
@@ -281,7 +280,7 @@ export default function WorkforcePage() {
   };
 
   return (
-    <DashboardLayout>
+    <>
       <div className="max-w-[1500px] mx-auto space-y-6">
         {/* Header Title */}
         <PageHeader
@@ -396,11 +395,11 @@ export default function WorkforcePage() {
                     <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                       Uploaded Docs
                     </p>
-                    <p className="mt-1 text-2xl font-extrabold text-purple-600">
+                    <p className="mt-1 text-2xl font-extrabold text-slate-900">
                       {employees.reduce((acc: number, e: any) => acc + (e.documents?.length || 0), 0)}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-purple-50 p-3 text-purple-600">
+                  <div className="rounded-xl bg-slate-100 p-3 text-slate-600">
                     <FileText className="h-6 w-6" />
                   </div>
                 </div>
@@ -1439,6 +1438,6 @@ export default function WorkforcePage() {
           )}
         </TModal>
       </div>
-    </DashboardLayout>
+    </>
   );
 }

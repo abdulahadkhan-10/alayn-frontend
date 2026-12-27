@@ -23,11 +23,11 @@ export const OutletPerformanceTable = memo(function OutletPerformanceTable({
   const [hoveredRowId, setHoveredRowId] = useState<string | null>(null);
 
   return (
-    <div className="w-full rounded-2xl bg-[#F8FAFC] p-1.5 ring-1 ring-zinc-950/5 shadow-2xs">
-      <div className="rounded-xl bg-white border border-zinc-200/60 overflow-hidden">
+    <div className="w-full rounded-2xl bg-[#F8FAFC] p-1.5 ring-1 ring-slate-950/5 shadow-2xs">
+      <div className="rounded-xl bg-white border border-slate-200/60 overflow-hidden">
         
         {/* Table Header Controls */}
-        <div className="p-5 border-b border-zinc-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
+        <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-base font-extrabold text-[#1B2A4A] tracking-tight">Multi-Outlet Performance Matrix</h2>
@@ -35,10 +35,10 @@ export const OutletPerformanceTable = memo(function OutletPerformanceTable({
                 Operator View
               </span>
             </div>
-            <p className="text-xs text-zinc-400 font-medium mt-0.5">Comparative financial, food cost %, inventory waste &amp; customer satisfaction telemetry</p>
+            <p className="text-xs text-slate-400 font-medium mt-0.5">Comparative financial, food cost %, inventory waste &amp; customer satisfaction telemetry</p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-zinc-700 font-bold bg-zinc-100 px-3 py-1 rounded-xl border border-zinc-200/80 font-mono">
+            <span className="text-xs text-slate-700 font-bold bg-slate-100 px-3 py-1 rounded-xl border border-slate-200/80 font-mono">
               {outlets.length} Active Locations
             </span>
           </div>
@@ -47,9 +47,9 @@ export const OutletPerformanceTable = memo(function OutletPerformanceTable({
         {/* Centerpiece Table Container with Sticky Header & Freeze Pane */}
         <div className="overflow-x-auto max-h-[500px] scrollbar-thin">
           <table className="w-full text-left text-xs border-collapse min-w-[1000px]">
-            <thead className="sticky top-0 z-20 bg-zinc-50 text-zinc-500 font-bold uppercase tracking-wider text-[11px] border-b border-zinc-200 shadow-2xs">
+            <thead className="sticky top-0 z-20 bg-slate-50 text-slate-500 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200 shadow-2xs">
               <tr>
-                <th className="px-5 py-3.5 sticky left-0 z-30 bg-zinc-50 border-r border-zinc-200/80 min-w-[220px]">
+                <th className="px-5 py-3.5 sticky left-0 z-30 bg-slate-50 border-r border-slate-200/80 min-w-[220px]">
                   Outlet / Branch
                 </th>
                 <th className="px-4 py-3.5 text-right">Net Sales</th>
@@ -64,7 +64,7 @@ export const OutletPerformanceTable = memo(function OutletPerformanceTable({
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100">
+            <tbody className="divide-y divide-slate-100">
               {outlets.map((outlet, idx) => {
                 const statusCfg = HEALTH_STATUS_CONFIG[outlet.healthStatus];
                 const isHovered = hoveredRowId === outlet.id;
@@ -76,18 +76,18 @@ export const OutletPerformanceTable = memo(function OutletPerformanceTable({
                     onMouseLeave={() => setHoveredRowId(null)}
                     onClick={() => onSelectOutlet && onSelectOutlet(outlet.id)}
                     className={`transition-colors cursor-pointer ${
-                      isHovered ? "bg-zinc-50/90" : "bg-white"
+                      isHovered ? "bg-slate-50/90" : "bg-white"
                     }`}
                   >
                     {/* Pinned Outlet Column */}
-                    <td className="px-5 py-3.5 sticky left-0 z-10 bg-white border-r border-zinc-200/80">
+                    <td className="px-5 py-3.5 sticky left-0 z-10 bg-white border-r border-slate-200/80">
                       <div className="flex items-center gap-3">
-                        <span className="h-6 w-6 rounded-lg bg-zinc-100 text-[#1B2A4A] flex items-center justify-center text-xs font-bold shrink-0 font-mono">
+                        <span className="h-6 w-6 rounded-lg bg-slate-100 text-[#1B2A4A] flex items-center justify-center text-xs font-bold shrink-0 font-mono">
                           #{idx + 1}
                         </span>
                         <div>
                           <p className="font-bold text-[#1B2A4A] text-xs sm:text-sm leading-snug">{outlet.name}</p>
-                          <p className="text-[11px] text-zinc-400 font-medium">{outlet.city} · {outlet.code}</p>
+                          <p className="text-[11px] text-slate-400 font-medium">{outlet.city} · {outlet.code}</p>
                         </div>
                       </div>
                     </td>
@@ -117,7 +117,7 @@ export const OutletPerformanceTable = memo(function OutletPerformanceTable({
                     </td>
 
                     {/* Orders */}
-                    <td className="px-4 py-3.5 text-center font-bold text-zinc-800 tabular-nums">
+                    <td className="px-4 py-3.5 text-center font-bold text-slate-800 tabular-nums">
                       {outlet.orders.toLocaleString()}
                     </td>
 
@@ -143,10 +143,10 @@ export const OutletPerformanceTable = memo(function OutletPerformanceTable({
                     {/* Food Cost % with Gauge Progress Bar */}
                     <td className="px-4 py-3.5 text-center">
                       <div className="space-y-1 w-24 mx-auto">
-                        <span className={`text-xs font-bold tabular-nums ${outlet.foodCostPct > 30 ? "text-[#D3232A]" : "text-zinc-800"}`}>
+                        <span className={`text-xs font-bold tabular-nums ${outlet.foodCostPct > 30 ? "text-[#D3232A]" : "text-slate-800"}`}>
                           {outlet.foodCostPct}%
                         </span>
-                        <div className="h-1.5 w-full bg-zinc-100 rounded-full overflow-hidden">
+                        <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
                           <div
                             className={`h-full rounded-full ${
                               outlet.foodCostPct > 30 ? "bg-[#D3232A]" : "bg-emerald-500"
@@ -186,7 +186,7 @@ export const OutletPerformanceTable = memo(function OutletPerformanceTable({
                           e.stopPropagation();
                           if (onSelectOutlet) onSelectOutlet(outlet.id);
                         }}
-                        className="p-1.5 text-zinc-400 hover:text-[#1B2A4A] hover:bg-zinc-100 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 text-slate-400 hover:text-[#1B2A4A] hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                         title="View Detailed Outlet Telemetry"
                       >
                         <Eye className="h-4 w-4" />

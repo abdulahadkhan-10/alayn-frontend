@@ -23,11 +23,11 @@ export default function KPIWidget({
   badge,
 }: KPIWidgetProps) {
   return (
-    <div className="rounded-xl bg-white p-4 sm:p-5 shadow-xs border border-gray-200/80 hover:border-gray-300 transition-all duration-200 flex flex-col justify-between min-w-0">
+    <div className="rounded-xl bg-white p-4 sm:p-5 shadow-xs border border-slate-200/80 hover:border-slate-300 transition-all duration-200 flex flex-col justify-between min-w-0">
       <div>
         {/* Top Row: Icon + Change Badge */}
         <div className="flex items-center justify-between mb-3 min-w-0">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-700">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
             <Icon className="h-4.5 w-4.5" />
           </div>
 
@@ -52,7 +52,7 @@ export default function KPIWidget({
         {/* Title */}
         <div className="min-w-0 mb-1.5">
           <p
-            className="text-xs font-bold uppercase tracking-wider text-gray-500 leading-snug"
+            className="text-xs font-bold uppercase tracking-wider text-slate-500 leading-snug"
             title={title}
           >
             {title}
@@ -66,7 +66,7 @@ export default function KPIWidget({
 
         {/* Value */}
         <div className="mt-1">
-          <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 leading-none">
+          <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-none">
             {value}
           </h3>
         </div>
@@ -74,7 +74,7 @@ export default function KPIWidget({
 
       {/* Subtext */}
       {subtext && (
-        <p className="mt-2.5 text-[11px] font-medium text-gray-500 leading-relaxed">
+        <p className="mt-2.5 text-[11px] font-medium text-slate-500 leading-relaxed">
           {subtext}
         </p>
       )}

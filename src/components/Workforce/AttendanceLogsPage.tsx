@@ -2,7 +2,6 @@
 
 import { TModal } from "@/components/ui/TModal";
 import React, { useState, useEffect } from "react";
-import DashboardLayout from "../layout/DashboardLayout";
 import PageHeader from "@/components/common/PageHeader";
 import WorkforceHeaderNav from "./WorkforceHeaderNav";
 import WorkforceSkeleton from "./WorkforceSkeleton";
@@ -412,17 +411,17 @@ export default function AttendanceLogsPage() {
   // Render Skeleton Loader while API is fetching
   if (isLoading) {
     return (
-      <DashboardLayout>
+      <>
         <div className="space-y-6">
           <WorkforceHeaderNav />
           <WorkforceSkeleton />
         </div>
-      </DashboardLayout>
+      </>
     );
   }
 
   return (
-    <DashboardLayout>
+    <>
       <div className="max-w-[1500px] mx-auto space-y-6">
         {/* Header */}
         <PageHeader
@@ -528,7 +527,7 @@ export default function AttendanceLogsPage() {
               <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Days Worked (This Month)</span>
-                  <CalendarCheck className="h-5 w-5 text-indigo-600" />
+                  <CalendarCheck className="h-5 w-5 text-blue-600" />
                 </div>
                 <div className="mt-4">
                   <div className="text-3xl font-bold text-slate-900">{attendanceMetrics.daysWorkedStr}</div>
@@ -564,7 +563,7 @@ export default function AttendanceLogsPage() {
             <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Store Shifts Completed</span>
-                <CalendarCheck className="h-5 w-5 text-indigo-600" />
+                <CalendarCheck className="h-5 w-5 text-blue-600" />
               </div>
               <div className="mt-4">
                 <div className="text-3xl font-bold text-slate-900">{attendanceMetrics.daysWorkedStr}</div>
@@ -808,6 +807,6 @@ export default function AttendanceLogsPage() {
           )}
         </TModal>
       </div>
-    </DashboardLayout>
+    </>
   );
 }

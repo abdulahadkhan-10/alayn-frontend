@@ -1,5 +1,6 @@
 "use client";
 
+import SkeletonCard from "@/components/ui/SkeletonCard";
 import React from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarRange } from "lucide-react";
@@ -30,7 +31,7 @@ export default function WeekStaffingCard({ outletId, className = "" }: WeekStaff
   const { data, isLoading, isError } = useGetStaffingWeekQuery({ outletId });
   const shell = `bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 flex flex-col gap-4 ${className}`;
 
-  if (isLoading) return <div className={`${shell} h-[300px] animate-pulse`} aria-hidden="true" />;
+  if (isLoading) return <SkeletonCard className="h-[300px]" />;
   if (isError || !data) return null;
 
   const forecasting = data.forecastStatus !== "learning";
@@ -45,7 +46,7 @@ export default function WeekStaffingCard({ outletId, className = "" }: WeekStaff
     <section className={shell} aria-labelledby="week-staffing-title">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
+          <div className="p-2 bg-blue-50 text-blue-600 rounded-xl">
             <CalendarRange className="h-5 w-5" />
           </div>
           <div className="min-w-0">
@@ -99,7 +100,7 @@ export default function WeekStaffingCard({ outletId, className = "" }: WeekStaff
         {noRoster ? (
           <p className="text-slate-600">
             No roster for the coming week yet.{" "}
-            <Link href="/workforce" className="font-semibold text-indigo-600 hover:underline">
+            <Link href="/workforce" className="font-semibold text-blue-600 hover:underline">
               Set up the roster
             </Link>
           </p>
@@ -120,7 +121,7 @@ export default function WeekStaffingCard({ outletId, className = "" }: WeekStaff
         )}
       </div>
 
-      <Link href="/workforce" className="inline-flex items-center gap-1 self-start text-sm font-semibold text-indigo-600 hover:underline">
+      <Link href="/workforce" className="inline-flex items-center gap-1 self-start text-sm font-semibold text-blue-600 hover:underline">
         Open the roster <ArrowRight className="h-4 w-4" />
       </Link>
     </section>
