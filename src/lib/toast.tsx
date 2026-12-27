@@ -6,6 +6,7 @@ interface ToastProps {
   title: string;
   message?: string;
   type: "success" | "error" | "info" | "warning";
+  action?: { label: string; onClick: () => void };
 }
 
 const defaultOptions: ToastOptions = {
@@ -44,7 +45,7 @@ const iconConfig = {
   },
 };
 
-const ToastContent: React.FC<ToastProps> = ({ title, message, type }) => {
+const ToastContent: React.FC<ToastProps> = ({ title, message, type, action }) => {
   const { Icon, pill } = iconConfig[type];
   const bar = accentBar[type];
 
@@ -70,6 +71,15 @@ const ToastContent: React.FC<ToastProps> = ({ title, message, type }) => {
               {message}
             </p>
           )}
+          {action && (
+            <button
+              type="button"
+              onClick={action.onClick}
+              className="mt-1 h-9 px-3 rounded-lg bg-[#1B2A4A] text-white text-[13px] font-semibold cursor-pointer"
+            >
+              {action.label}
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -77,6 +87,25 @@ const ToastContent: React.FC<ToastProps> = ({ title, message, type }) => {
 };
 
 export const showToast = {
+  dismiss: (toastId: string) => toast.dismiss(toastId),
+
+  /** Something was just removed: gives 8 seconds to bring it back. */
+  undo: (title: string, onUndo: () => void, toastId: string) =>
+    toast.info(
+      <ToastContent
+        title={title}
+        type="info"
+        action={{
+          label: "Undo",
+          onClick: () => {
+            onUndo();
+            toast.dismiss(toastId);
+          },
+        }}
+      />,
+      { ...defaultOptions, toastId, autoClose: 8000 }
+    ),
+
   success: (title: string, message?: string, options?: ToastOptions) =>
     toast.success(
       <ToastContent title={title} message={message} type="success" />,

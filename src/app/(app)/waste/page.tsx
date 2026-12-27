@@ -196,6 +196,16 @@ export default function WasteManagementPage() {
     return paise / 100;
   }, [logs, currentYear]);
 
+  const thisMonthLossRupees = useMemo(() => {
+    const paise = logs
+      .filter((l) => {
+        const d = new Date(l.createdAt);
+        return d.getFullYear() === currentYear && d.getMonth() === currentMonth;
+      })
+      .reduce((acc, l) => acc + (l.costAtLoggingPaise || 0), 0);
+    return paise / 100;
+  }, [logs, currentYear, currentMonth]);
+
   // Daily Trend Chart Data for Selected Period
   const wasteTrendData = useMemo(() => {
     const map: Record<string, { date: string; loss: number; count: number }> = {};
@@ -523,7 +533,7 @@ export default function WasteManagementPage() {
             </div>
 
             <div className="mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-500 font-medium">
-              Daily Avg: <strong className="text-slate-900 font-bold">₹{(yearToDateLossRupees / (now.getDate() || 1)).toFixed(0)}/day</strong> this month
+              Daily Avg: <strong className="text-slate-900 font-bold">₹{(thisMonthLossRupees / now.getDate()).toFixed(0)}/day</strong> this month
             </div>
           </div>
 

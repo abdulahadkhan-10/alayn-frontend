@@ -62,6 +62,8 @@ import { useGetOutletsQuery } from "@/redux/slices/outletApiSlice";
 import { estimateBill, GstRegistrationType } from "@/lib/billing";
 import OfflineBadge from "./OfflineBadge";
 import { showToast } from "@/lib/toast";
+import { useDialogKeyboard } from "@/lib/useDialogKeyboard";
+import { readPosDraft, writePosDraft } from "@/lib/posDraft";
 import {
   offlineBillingExpired,
   reportNetworkFailure,
@@ -105,6 +107,15 @@ type DietaryType = "VEG" | "NON_VEG" | "VEGAN";
 
 const formatMoney = (amount: number) => `₹${Number(amount).toFixed(2)}`;
 
+/** Menu prices: "₹250", or "₹809.52" when there are paise */
+const formatPrice = (amount: number) => formatMoney(amount).replace(/\.00$/, "");
+
+// Stays up longer than other toasts: the cashier must not miss that an order did not go through
+const showPosError = (title: string, message: string) => showToast.error(title, message, { autoClose: 10000 });
+
+const ticketNo = (order: any): string =>
+  order?.orderNo || order?.orderNumber || (order?.id ? `#${order.id.slice(0, 8)}` : "ORD-SUCCESS");
+
 const getDietaryType = (item: MenuItem): DietaryType =>
   (item.dietaryType as DietaryType) || (item.isVeg !== false ? "VEG" : "NON_VEG");
 
@@ -127,16 +138,6 @@ function DietMark({ type, className = "" }: { type: DietaryType; className?: str
   );
 }
 
-// Flags items that open the options pop-up (sizes / add-ons)
-function CustomisableBadge() {
-  return (
-    <span className="inline-flex items-center gap-1 h-[18px] px-1.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold shrink-0">
-      <SlidersHorizontal className="w-2.5 h-2.5" />
-      Customisable
-    </span>
-  );
-}
-
 function SummaryRow({ label, value, tone }: { label: string; value: string; tone?: "positive" }) {
   return (
     <div className={`flex justify-between ${tone === "positive" ? "text-emerald-700" : "text-slate-500"}`}>
@@ -146,8 +147,13 @@ function SummaryRow({ label, value, tone }: { label: string; value: string; tone
   );
 }
 
+// Comfortable for a finger on touch screens (44px), a little tighter with a mouse
+const iconButtonSize = "w-9 h-9 any-pointer-coarse:w-11 any-pointer-coarse:h-11";
+
+const UNDO_TOAST_ID = "pos-order-cleared";
+
 const inputClass =
-  "w-full h-10 px-3 bg-white border border-slate-200 rounded-xl text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-100 transition";
+  "w-full h-10 px-3 bg-white border border-slate-200 rounded-xl text-[13px] text-slate-900 placeholder:text-slate-500 focus:outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-100 transition";
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
   return <p className="text-xs font-semibold text-slate-700">{children}</p>;
@@ -177,7 +183,7 @@ function ModalHeader({
         type="button"
         onClick={onClose}
         aria-label="Close"
-        className="w-8 h-8 -mr-1.5 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer shrink-0"
+        className="w-8 h-8 -mr-1.5 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer shrink-0"
       >
         <X className="w-[18px] h-[18px]" />
       </button>
@@ -239,6 +245,19 @@ export default function PosTerminalComponent() {
   const [assignedTables, setAssignedTables] = useState<TableItem[]>([]);
   const [outletTables, setOutletTables] = useState<TableItem[]>([]);
   const [selectedTableNo, setSelectedTableNo] = useState<string>("");
+  const [cart, setCart] = useState<CartItem[]>([]);
+
+  // The unfinished order is kept on this device per person and outlet, so a refresh doesn't lose it.
+  // Opening an outlet (or switching to another) loads that outlet's own order.
+  const draftKey = user?.id && currentOutletId ? `${user.id}_${currentOutletId}` : null;
+  const [loadedDraftKey, setLoadedDraftKey] = useState<string | null>(null);
+  const restoredTableRef = useRef("");
+  if (draftKey !== loadedDraftKey) {
+    const draft = draftKey ? readPosDraft(draftKey) : null;
+    setLoadedDraftKey(draftKey);
+    setCart(draft?.cart ?? []);
+    setSelectedTableNo(draft?.tableNo ?? "");
+  }
 
   useEffect(() => {
     async function loadTables() {
@@ -266,14 +285,16 @@ export default function PosTerminalComponent() {
               ((t as any).staffId && ((t as any).staffId === userId || (t as any).staffId === empId))
           );
           setAssignedTables(assigned);
-          if (assigned.length > 0) {
-            setSelectedTableNo(String(assigned[0].tableNumber));
-          } else {
-            setSelectedTableNo("");
-          }
+          const assignedNos = assigned.map((t) => String(t.tableNumber));
+          // Keep the table of a restored order, even if the assignments load after it
+          setSelectedTableNo((cur) => {
+            const wanted = cur || restoredTableRef.current;
+            return assignedNos.includes(wanted) ? wanted : (assignedNos[0] ?? "");
+          });
         } else {
           // For Manager, Business Owner, Super Admin: allow selecting ANY table in the outlet
           setAssignedTables(tables);
+          setSelectedTableNo((cur) => (tables.some((t) => String(t.tableNumber) === cur) ? cur : ""));
         }
       }
     }
@@ -289,7 +310,6 @@ export default function PosTerminalComponent() {
   const pageSize = 24;
 
   // Cart & Order Configuration States
-  const [cart, setCart] = useState<CartItem[]>([]);
   const [discount, setDiscount] = useState<number>(0);
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CARD" | "UPI">("UPI");
   const [editingNoteCartItemId, setEditingNoteCartItemId] = useState<string | null>(null);
@@ -362,18 +382,17 @@ export default function PosTerminalComponent() {
   // Offline only: an open offline bill being paid from the connection badge (checkout charges it, not the cart)
   const [chargeTarget, setChargeTarget] = useState<QueuedOrder | null>(null);
 
-  // Clear cart if 'All Outlets' is selected
-  useEffect(() => {
-    if (isAllOutletsSelected) {
-      setCart([]);
-    }
-  }, [isAllOutletsSelected]);
-
   // Fetch API Queries
   const { data: liveOutlets } = useGetOutletsQuery();
   const { data: liveCategories } = useGetCategoriesQuery();
   const { data: liveMenuItems, isLoading: isLoadingLiveMenu } = useGetMenuItemsQuery({ isAvailable: true });
   const [createOrder, { isLoading: isSubmitting }] = useCreateOrderMutation();
+  // Not kept while it is being sent: a refresh at that moment must not bring back an order that went through
+  useEffect(() => {
+    if (draftKey) writePosDraft(draftKey, isSubmitting ? [] : cart, selectedTableNo);
+  }, [draftKey, cart, selectedTableNo, isSubmitting]);
+  // "Undo" belongs to the outlet whose order was cleared
+  useEffect(() => () => showToast.dismiss(UNDO_TOAST_ID), [draftKey]);
   // A second tap that lands before the button re-renders as disabled would otherwise send the same
   // order again under a new clientOrderId. Ignore taps while one send/checkout is still in flight.
   const inFlightRef = useRef(false);
@@ -689,6 +708,25 @@ export default function PosTerminalComponent() {
   };
 
   const clearCart = () => {
+    if (cart.length === 0) return;
+    const removed = { cart, discount, appliedCoupon, couponInput };
+    showToast.undo(
+      "Order cleared",
+      () => {
+        // Dishes added since then stay in the order
+        setCart((cur) => [
+          ...removed.cart.map((ci) => ({
+            ...ci,
+            quantity: ci.quantity + (cur.find((c) => c.cartItemId === ci.cartItemId)?.quantity ?? 0),
+          })),
+          ...cur.filter((c) => !removed.cart.some((ci) => ci.cartItemId === c.cartItemId)),
+        ]);
+        setDiscount(removed.discount);
+        setAppliedCoupon(removed.appliedCoupon);
+        setCouponInput(removed.couponInput);
+      },
+      UNDO_TOAST_ID
+    );
     setCart([]);
     setDiscount(0);
     setAppliedCoupon(null);
@@ -730,15 +768,15 @@ export default function PosTerminalComponent() {
   // No internet: save the bill on this device, print as normal, and let the sync queue send it later
   const placeOffline = async (flow: "KITCHEN" | "CHECKOUT", clientOrderId: string) => {
     if (offlineBillingExpired(offlineStatus)) {
-      alert("This POS has been offline for 7 days. Connect to the internet to keep billing.");
+      showPosError("Offline too long", "This POS has been offline for 7 days. Connect to the internet to keep billing.");
       return;
     }
     if (!currentOutlet) {
-      alert("This outlet's details aren't saved on this device yet. Open the POS once with internet to bill offline.");
+      showPosError("Can't bill offline yet", "This outlet's details aren't saved on this device. Open the POS once with internet first.");
       return;
     }
     if (appliedCoupon) {
-      alert("Coupons need an internet connection. Remove the coupon to bill offline.");
+      showPosError("Coupon needs internet", "Remove the coupon to bill offline.");
       return;
     }
     const finalOrderSource = selectedTableNo ? "TABLE" : "COUNTER";
@@ -755,7 +793,7 @@ export default function PosTerminalComponent() {
         placedByName: user?.name || "Staff",
         payment: flow === "CHECKOUT" ? paymentMethod : undefined,
       });
-      setCompletedOrder({ ...order, _flow: flow });
+      if (flow === "CHECKOUT") setCompletedOrder(order);
       const printKot = flow === "KITCHEN" ? kitchenCaps.supportsKotPrint : kitchenCaps.supportsKotPrint && (autoPrintKOT || kitchenCaps.isKotOnly);
       if (printKot) {
         // Only this round goes on the kitchen ticket, even when it joins a table's open bill
@@ -776,7 +814,7 @@ export default function PosTerminalComponent() {
       setIsMobileCartOpen(false);
       refreshTableBill();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Could not save the bill on this device.");
+      showPosError("Bill not saved", err instanceof Error ? err.message : "Could not save the bill on this device.");
     }
   };
 
@@ -791,7 +829,7 @@ export default function PosTerminalComponent() {
 
     const finalOrderSource = selectedTableNo ? "TABLE" : "COUNTER";
     if (isStaffRole && finalOrderSource === "TABLE" && !selectedTableNo) {
-      alert("No assigned table selected. Please select an assigned table.");
+      showPosError("No table selected", "Please select one of your assigned tables.");
       return;
     }
 
@@ -823,8 +861,8 @@ export default function PosTerminalComponent() {
 
     try {
       const result = await createOrder(payload).unwrap();
-      setCompletedOrder({ ...result, _flow: "KITCHEN" });
-      
+      showToast.success("Sent to kitchen", `${ticketNo(result)} · ${orderContextLabel}`);
+
       // Directly shoot KOT to connected printer device in the background!
       if (kitchenCaps.supportsKotPrint) {
         dispatchHardwareAutoPrintKOT(result, false, "80mm").catch((err: any) =>
@@ -843,7 +881,7 @@ export default function PosTerminalComponent() {
         return placeOffline("KITCHEN", payload.clientOrderId!);
       }
       console.error("Sending to kitchen failed:", err);
-      alert(err?.data?.message || "Failed to send order to kitchen. Please try again.");
+      showPosError("Order not sent to kitchen", err?.data?.message || "Please try again.");
     }
   });
 
@@ -864,13 +902,13 @@ export default function PosTerminalComponent() {
     if (chargeTarget) {
       try {
         const order = await settleOfflineBill(chargeTarget.clientOrderId, paymentMethod);
-        setCompletedOrder({ ...order, _flow: "CHECKOUT" });
+        setCompletedOrder(order);
         showToast.info("Paid · saved offline", `Bill ${order.orderNumber} will sync as paid when the internet is back.`);
         setChargeTarget(null);
         setIsCheckoutOpen(false);
         refreshTableBill();
       } catch (err) {
-        alert(err instanceof Error ? err.message : "Could not save the payment on this device.");
+        showPosError("Payment not saved", err instanceof Error ? err.message : "Could not save the payment on this device.");
       }
       return;
     }
@@ -885,7 +923,7 @@ export default function PosTerminalComponent() {
 
     const finalOrderSource = selectedTableNo ? "TABLE" : "COUNTER";
     if (isStaffRole && finalOrderSource === "TABLE" && !selectedTableNo) {
-      alert("No assigned table selected. You are only allowed to take orders for your assigned tables.");
+      showPosError("No table selected", "You can only take orders for your assigned tables.");
       return;
     }
 
@@ -919,7 +957,7 @@ export default function PosTerminalComponent() {
 
     try {
       const result = await createOrder(payload).unwrap();
-      setCompletedOrder({ ...result, _flow: "CHECKOUT" });
+      setCompletedOrder(result);
       if (kitchenCaps.supportsKotPrint && (autoPrintKOT || kitchenCaps.isKotOnly)) {
         dispatchHardwareAutoPrintKOT(result, false, "80mm").catch((err) =>
           console.error("Auto print KOT on checkout error:", err)
@@ -936,16 +974,11 @@ export default function PosTerminalComponent() {
         return placeOffline("CHECKOUT", payload.clientOrderId!);
       }
       console.error("Order creation failed:", err);
-      alert(err?.data?.message || "Failed to create order. Please try again.");
+      showPosError("Order not created", err?.data?.message || "Please try again.");
     }
   });
 
   const completedOrderObj = completedOrder?.data || completedOrder;
-  const isKitchenDispatch = completedOrderObj?._flow === "KITCHEN";
-  const displayCompletedOrderId =
-    completedOrderObj?.orderNo ||
-    completedOrderObj?.orderNumber ||
-    (completedOrderObj?.id ? `#${completedOrderObj.id.slice(0, 8)}` : "ORD-SUCCESS");
 
   const customizationCalculations = useMemo(() => {
     if (!customizingItem) {
@@ -1077,6 +1110,9 @@ export default function PosTerminalComponent() {
     setIsCheckoutOpen(true);
   };
 
+  const mobileCartDialog = useDialogKeyboard(isMobileCartOpen, () => setIsMobileCartOpen(false));
+  const receiptDialog = useDialogKeyboard(!!printingOrder, () => setPrintingOrder(null));
+
   const orderContextLabel = isAllOutletsSelected
     ? "No outlet selected"
     : selectedTableNo
@@ -1125,7 +1161,7 @@ export default function PosTerminalComponent() {
               </div>
 
               {ci.selectedModifiers && ci.selectedModifiers.length > 0 && (
-                <p className="text-[11px] text-amber-700 mt-0.5 leading-relaxed">
+                <p className="text-xs text-amber-700 mt-0.5 leading-relaxed">
                   {ci.selectedModifiers
                     .map((mod) =>
                       mod.isVariant
@@ -1136,16 +1172,14 @@ export default function PosTerminalComponent() {
                 </p>
               )}
 
-              <div className="flex items-center justify-between mt-2">
-                <div className="flex items-center gap-3">
-                  <span className="text-[11px] text-slate-400 tabular-nums">
-                    {formatMoney(ci.unitPrice)} each
-                  </span>
+              <div className="flex items-center justify-between gap-2 mt-2">
+                <div className="min-w-0 flex flex-col items-start text-xs">
+                  <span className="text-slate-500 tabular-nums">{formatPrice(ci.unitPrice)} each</span>
                   <button
                     type="button"
                     onClick={() => setEditingNoteCartItemId(isEditingNote ? null : ci.cartItemId)}
-                    className={`text-[11px] font-medium flex items-center gap-1 transition cursor-pointer ${
-                      ci.notes ? "text-[#D3232A]" : "text-slate-400 hover:text-slate-700"
+                    className={`py-1 font-medium flex items-center gap-1 transition cursor-pointer ${
+                      ci.notes ? "text-[#D3232A]" : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
                     <StickyNote className="w-3 h-3" />
@@ -1153,35 +1187,35 @@ export default function PosTerminalComponent() {
                   </button>
                 </div>
 
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 shrink-0">
                   <div className="flex items-center rounded-lg border border-slate-200 bg-white">
                     <button
                       type="button"
                       onClick={() => updateQuantity(ci.cartItemId, -1)}
                       aria-label="Decrease quantity"
-                      className="w-7 h-7 flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-50 rounded-l-lg transition cursor-pointer"
+                      className={`${iconButtonSize} flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-l-lg transition cursor-pointer`}
                     >
-                      <Minus className="w-3 h-3" />
+                      <Minus className="w-4 h-4" />
                     </button>
-                    <span className="w-7 text-center text-xs font-semibold text-slate-900 tabular-nums">
+                    <span className="w-6 text-center text-[13px] font-semibold text-slate-900 tabular-nums">
                       {ci.quantity}
                     </span>
                     <button
                       type="button"
                       onClick={() => updateQuantity(ci.cartItemId, 1)}
                       aria-label="Increase quantity"
-                      className="w-7 h-7 flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-50 rounded-r-lg transition cursor-pointer"
+                      className={`${iconButtonSize} flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-r-lg transition cursor-pointer`}
                     >
-                      <Plus className="w-3 h-3" />
+                      <Plus className="w-4 h-4" />
                     </button>
                   </div>
                   <button
                     type="button"
                     onClick={() => removeFromCart(ci.cartItemId)}
                     aria-label="Remove item"
-                    className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-300 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                    className={`${iconButtonSize} -mr-2 flex items-center justify-center rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer`}
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -1193,7 +1227,7 @@ export default function PosTerminalComponent() {
                   placeholder="Special instructions (e.g. less spicy)"
                   value={ci.notes || ""}
                   onChange={(e) => updateItemNote(ci.cartItemId, e.target.value)}
-                  className="mt-2 w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-slate-400 transition"
+                  className="mt-2 w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 placeholder:text-slate-500 focus:outline-none focus:bg-white focus:border-slate-400 transition"
                 />
               )}
             </div>
@@ -1224,7 +1258,7 @@ export default function PosTerminalComponent() {
           value={`${b.roundOffPaise > 0 ? "+" : "-"}${formatMoney(Math.abs(b.roundOffPaise) / 100)}`}
         />
       )}
-      <div className="flex items-end justify-between pt-3 mt-1 border-t border-dashed border-slate-200">
+      <div className="flex items-end justify-between gap-3 pt-3 mt-1 border-t border-dashed border-slate-200">
         <p className="text-[13px] font-semibold text-slate-900">Total payable</p>
         <span className="font-heading text-xl font-bold text-slate-900 tabular-nums">{formatMoney(b.totalPaise / 100)}</span>
       </div>
@@ -1265,10 +1299,10 @@ export default function PosTerminalComponent() {
           value={`${billEstimate.roundOff > 0 ? "+" : "-"}${formatMoney(Math.abs(billEstimate.roundOff))}`}
         />
       )}
-      <div className="flex items-end justify-between pt-3 mt-1 border-t border-dashed border-slate-200">
+      <div className="flex items-end justify-between gap-3 pt-3 mt-1 border-t border-dashed border-slate-200">
         <div>
           <p className="text-[13px] font-semibold text-slate-900">Total payable</p>
-          <p className="text-[10px] text-slate-400 mt-0.5">Estimated · final bill at settlement</p>
+          <p className="text-xs text-slate-500 mt-0.5">Estimated · final bill at settlement</p>
         </div>
         <span className="font-heading text-xl font-bold text-slate-900 tabular-nums">
           {formatMoney(billEstimate.total)}
@@ -1282,7 +1316,7 @@ export default function PosTerminalComponent() {
       type="button"
       disabled={!canChargeOffline}
       onClick={() => openOfflineCheckout(null)}
-      className="w-full h-11 rounded-xl text-[13px] font-semibold transition flex items-center justify-center gap-2 cursor-pointer bg-[#D3232A] hover:bg-[#b91c23] text-white shadow-sm disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none disabled:cursor-not-allowed"
+      className="w-full h-11 rounded-xl text-[13px] font-semibold transition flex items-center justify-center gap-2 cursor-pointer bg-[#D3232A] hover:bg-[#b91c23] text-white shadow-sm disabled:bg-slate-100 disabled:text-slate-600 disabled:shadow-none disabled:cursor-not-allowed"
     >
       <Receipt className="w-4 h-4" />
       {offlineCheckout && canChargeOffline ? `Charge ${formatMoney(offlineCheckout.totalPaise / 100)}` : "Charge"}
@@ -1306,7 +1340,7 @@ export default function PosTerminalComponent() {
       type="button"
       disabled={!canSendToKitchen}
       onClick={onClick}
-      className="w-full h-11 rounded-xl text-[13px] font-semibold transition flex items-center justify-center gap-2 cursor-pointer bg-[#1B2A4A] hover:bg-[#24375f] text-white shadow-sm disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none disabled:cursor-not-allowed"
+      className="w-full h-11 rounded-xl text-[13px] font-semibold transition flex items-center justify-center gap-2 cursor-pointer bg-[#1B2A4A] hover:bg-[#24375f] text-white shadow-sm disabled:bg-slate-100 disabled:text-slate-600 disabled:shadow-none disabled:cursor-not-allowed"
     >
       <ChefHat className="w-4 h-4" />
       {isAllOutletsSelected
@@ -1323,48 +1357,83 @@ export default function PosTerminalComponent() {
 
   return (
     <DashboardLayout>
-      <div className="h-[calc(100vh-4.5rem)] flex overflow-hidden bg-slate-50 text-slate-900 relative md:p-3 lg:p-4 gap-3 lg:gap-4">
+      {/* Fills the space under the header and any banner, over the layout's padding, so "Send to kitchen" is always on screen */}
+      <div className="-m-4 sm:-m-6 lg:-m-8 h-[calc(100%+2rem)] sm:h-[calc(100%+3rem)] lg:h-[calc(100%+4rem)] min-h-[28rem] flex overflow-hidden bg-slate-50 text-slate-900 relative md:p-3 lg:p-4 gap-3 lg:gap-4">
 
         {/* -- LEFT: Menu Catalog -- */}
         <section className="flex-1 flex flex-col min-w-0 h-full overflow-hidden gap-3 p-3 md:p-0">
 
-          {/* Toolbar Card: title, table, KOT, search, filters, categories */}
+          {/* Toolbar Card: search, view, connection, table, filters, KOT, categories */}
           <div className="shrink-0 bg-white border border-slate-200/80 rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-3.5 pb-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-[#1B2A4A] text-white flex items-center justify-center shrink-0">
-                  <Store className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <h1 className="font-heading text-[15px] font-bold text-slate-900 leading-tight">
-                    {isStaffRole ? "Table Order POS" : "Point of Sale"}
-                  </h1>
-                  <p className="text-xs text-slate-500 truncate">
-                    {isAllOutletsSelected ? "Select an outlet to begin" : activeBranch?.name}
-                    {!isAllOutletsSelected && (
-                      <span className="text-slate-300"> · </span>
-                    )}
-                    {!isAllOutletsSelected && orderContextLabel}
-                  </p>
-                </div>
+            <h1 className="sr-only">{isStaffRole ? "Table Order POS" : "Point of Sale"}</h1>
+            <div className="flex flex-wrap items-center gap-2 p-3">
+              <div className="relative flex-1 basis-36">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                <input
+                  type="text"
+                  aria-label="Search dishes or categories"
+                  placeholder="Search dishes or categories"
+                  value={searchQuery}
+                  disabled={isAllOutletsSelected}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="w-full h-9 any-pointer-coarse:h-10 pl-9 pr-8 bg-slate-50 border border-slate-200 rounded-xl text-[13px] text-slate-900 placeholder:text-slate-500 focus:outline-none focus:bg-white focus:border-slate-400 focus:ring-4 focus:ring-slate-100 transition disabled:opacity-50"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Clear search"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-500 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <OfflineBadge outletId={currentOutletId} onSettle={(bill) => openOfflineCheckout(bill)} />
+              <div className="flex h-9 any-pointer-coarse:h-10 items-center p-0.5 bg-slate-100 rounded-xl">
+                {(
+                  [
+                    { key: "GRID", icon: LayoutGrid, label: "Grid view" },
+                    { key: "LIST", icon: List, label: "List view" },
+                  ] as const
+                ).map(({ key, icon: Icon, label }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setViewMode(key)}
+                    title={label}
+                    aria-label={label}
+                    className={`h-8 w-8 rounded-[10px] flex items-center justify-center transition cursor-pointer ${
+                      viewMode === key
+                        ? "bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)]"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                  </button>
+                ))}
+              </div>
+
+              <OfflineBadge outletId={currentOutletId} onSettle={(bill) => openOfflineCheckout(bill)} />
+              {/* One swipeable row on phones, so the dishes start higher up */}
+              <div className="flex w-full sm:w-auto items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible no-scrollbar scrollbar-none *:shrink-0">
                 {!isAllOutletsSelected &&
                   (isStaffRole && assignedTables.length === 0 ? (
-                    <div className="h-9 flex items-center gap-1.5 px-3 rounded-xl bg-rose-50 border border-rose-100 text-rose-700 text-xs font-medium">
+                    <div className="h-9 any-pointer-coarse:h-10 flex items-center gap-1.5 px-3 rounded-xl bg-rose-50 border border-rose-100 text-rose-700 text-xs font-medium">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                       No tables assigned to you
                     </div>
                   ) : (
-                    <label className="h-9 flex items-center gap-2 pl-3 pr-1 rounded-xl border border-slate-200 bg-white hover:border-slate-300 transition">
+                    <label className="h-9 any-pointer-coarse:h-10 flex items-center gap-2 pl-3 pr-1 rounded-xl border border-slate-200 bg-white hover:border-slate-300 transition">
                       <Utensils className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="text-xs text-slate-500">Table</span>
                       <select
+                        aria-label="Table"
                         value={selectedTableNo}
                         onChange={(e) => setSelectedTableNo(e.target.value)}
-                        className="h-7 bg-transparent text-xs font-semibold text-slate-900 pr-1 focus:outline-none cursor-pointer max-w-[180px]"
+                        className="h-7 bg-transparent text-xs font-semibold text-slate-900 pr-1 cursor-pointer max-w-[180px]"
                       >
                         {!isStaffRole && <option value="">Counter (no table)</option>}
                         {assignedTables.map((t) => (
@@ -1377,62 +1446,8 @@ export default function PosTerminalComponent() {
                     </label>
                   ))}
 
-                {kitchenCaps.supportsKotPrint && (
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={autoPrintKOT}
-                    onClick={toggleAutoPrintKOT}
-                    title={autoPrintKOT ? "KOT prints automatically when an order is sent" : "Enable automatic KOT printing"}
-                    className="h-9 flex items-center gap-2 px-3 rounded-xl border border-slate-200 bg-white hover:border-slate-300 transition cursor-pointer"
-                  >
-                    <Printer className="w-3.5 h-3.5 text-slate-400" />
-                    <span className="text-xs text-slate-600">Auto KOT</span>
-                    <span
-                      className={`relative w-7 h-4 rounded-full transition-colors ${
-                        autoPrintKOT ? "bg-emerald-500" : "bg-slate-300"
-                      }`}
-                    >
-                      <span
-                        className={`absolute top-0.5 left-0.5 w-3 h-3 rounded-full bg-white shadow-sm transition-transform ${
-                          autoPrintKOT ? "translate-x-3" : ""
-                        }`}
-                      />
-                    </span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2 px-4 pb-3">
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-                <input
-                  type="text"
-                  placeholder="Search dishes or categories"
-                  value={searchQuery}
-                  disabled={isAllOutletsSelected}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  className="w-full h-9 pl-9 pr-8 bg-slate-50 border border-slate-200 rounded-xl text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-slate-400 focus:ring-4 focus:ring-slate-100 transition disabled:opacity-50"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    aria-label="Clear search"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
                 {!isAllOutletsSelected && (hasNonVegItems || hasVeganItems) && (
-                  <div className="flex h-9 items-center p-0.5 bg-slate-100 rounded-xl">
+                  <div className="flex h-9 any-pointer-coarse:h-10 items-center p-0.5 bg-slate-100 rounded-xl">
                     {(
                       [
                         { key: "ALL", label: "All", show: true, dot: "" },
@@ -1453,7 +1468,7 @@ export default function PosTerminalComponent() {
                           className={`h-8 px-3 rounded-[10px] text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
                             dietaryFilter === opt.key
                               ? "bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)]"
-                              : "text-slate-500 hover:text-slate-800"
+                              : "text-slate-600 hover:text-slate-800"
                           }`}
                         >
                           {opt.dot && <span className={`w-1.5 h-1.5 rounded-full ${opt.dot}`} />}
@@ -1463,29 +1478,30 @@ export default function PosTerminalComponent() {
                   </div>
                 )}
 
-                <div className="flex h-9 items-center p-0.5 bg-slate-100 rounded-xl">
-                  {(
-                    [
-                      { key: "GRID", icon: LayoutGrid, label: "Grid view" },
-                      { key: "LIST", icon: List, label: "List view" },
-                    ] as const
-                  ).map(({ key, icon: Icon, label }) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setViewMode(key)}
-                      title={label}
-                      aria-label={label}
-                      className={`h-8 w-8 rounded-[10px] flex items-center justify-center transition cursor-pointer ${
-                        viewMode === key
-                          ? "bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)]"
-                          : "text-slate-400 hover:text-slate-700"
+                {kitchenCaps.supportsKotPrint && (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={autoPrintKOT}
+                    onClick={toggleAutoPrintKOT}
+                    title={autoPrintKOT ? "KOT prints automatically when an order is sent" : "Enable automatic KOT printing"}
+                    className="h-9 any-pointer-coarse:h-10 flex items-center gap-2 px-3 rounded-xl border border-slate-200 bg-white hover:border-slate-300 transition cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-slate-400" />
+                    <span className="text-xs text-slate-600">Auto KOT</span>
+                    <span
+                      className={`relative w-7 h-4 rounded-full transition-colors ${
+                        autoPrintKOT ? "bg-emerald-500" : "bg-slate-300"
                       }`}
                     >
-                      <Icon className="w-4 h-4" />
-                    </button>
-                  ))}
-                </div>
+                      <span
+                        className={`absolute top-0.5 left-0.5 w-3 h-3 rounded-full bg-white shadow-sm transition-transform ${
+                          autoPrintKOT ? "translate-x-3" : ""
+                        }`}
+                      />
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1498,7 +1514,7 @@ export default function PosTerminalComponent() {
                 onMouseLeave={handleCategoryMouseUpOrLeave}
                 onClickCapture={handleCategoryClickCapture}
                 onWheel={handleCategoryWheel}
-                className={`flex items-center gap-1.5 overflow-x-auto no-scrollbar scrollbar-none px-4 py-2.5 border-t border-slate-100 select-none ${
+                className={`flex items-center gap-1.5 overflow-x-auto no-scrollbar scrollbar-none px-3 py-2 border-t border-slate-100 select-none ${
                   isDraggingCategories ? "cursor-grabbing" : "cursor-grab"
                 }`}
               >
@@ -1512,7 +1528,7 @@ export default function PosTerminalComponent() {
                         setSelectedCategoryId(cat.id);
                         setCurrentPage(1);
                       }}
-                      className={`h-8 px-3 rounded-lg text-xs whitespace-nowrap transition flex items-center gap-1.5 ${
+                      className={`h-9 any-pointer-coarse:h-11 px-3 rounded-lg text-[13px] whitespace-nowrap transition flex items-center gap-1.5 ${
                         isDraggingCategories ? "cursor-grabbing" : "cursor-pointer"
                       } ${
                         isSelected
@@ -1521,7 +1537,7 @@ export default function PosTerminalComponent() {
                       }`}
                     >
                       {cat.name}
-                      <span className={`tabular-nums text-[11px] ${isSelected ? "text-white/60" : "text-slate-400"}`}>
+                      <span className={`tabular-nums text-xs ${isSelected ? "text-white/75" : "text-slate-500"}`}>
                         {cat.count}
                       </span>
                     </button>
@@ -1556,9 +1572,9 @@ export default function PosTerminalComponent() {
                 )}
               </div>
             ) : isLoadingMenu ? (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3">
                 {Array.from({ length: 12 }).map((_, n) => (
-                  <div key={n} className="h-[212px] bg-white animate-pulse rounded-xl border border-slate-200/80" />
+                  <div key={n} className="h-[196px] bg-white animate-pulse rounded-xl border border-slate-200/80" />
                 ))}
               </div>
             ) : filteredItems.length === 0 ? (
@@ -1580,7 +1596,7 @@ export default function PosTerminalComponent() {
                   hidden: { opacity: 0 },
                   visible: { opacity: 1, transition: { staggerChildren: 0.025 } },
                 }}
-                className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3 p-px"
+                className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3 p-px"
               >
                 <AnimatePresence mode="popLayout">
                   {pagedItems.map((item) => {
@@ -1605,6 +1621,8 @@ export default function PosTerminalComponent() {
                         tabIndex={0}
                         onClick={() => handleItemCardClick(item)}
                         onKeyDown={(e) => {
+                          // Keys pressed on the buttons inside the card belong to those buttons
+                          if (e.target !== e.currentTarget) return;
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
                             handleItemCardClick(item);
@@ -1616,11 +1634,12 @@ export default function PosTerminalComponent() {
                             : "border-slate-200/80 hover:border-slate-300 hover:shadow-[0_6px_20px_-6px_rgba(15,23,42,0.12)]"
                         }`}
                       >
-                        <div className="relative h-24 bg-slate-50 border-b border-slate-100 flex items-center justify-center overflow-hidden">
+                        <div className="relative h-20 bg-slate-50 border-b border-slate-100 flex items-center justify-center overflow-hidden">
                           {item.imageUrl ? (
                             <img
                               src={getImageUrl(item.imageUrl)}
-                              alt={item.name}
+                              alt=""
+                              loading="lazy"
                               className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
                               onError={(e) => {
                                 (e.currentTarget as HTMLElement).style.display = "none";
@@ -1635,80 +1654,71 @@ export default function PosTerminalComponent() {
                               key={cartQty}
                               initial={{ scale: 0.7, opacity: 0 }}
                               animate={{ scale: 1, opacity: 1 }}
-                              className="absolute top-2 right-2 min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#D3232A] text-white text-[11px] font-semibold flex items-center justify-center tabular-nums shadow-sm"
+                              className="absolute top-2 right-2 min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#D3232A] text-white text-xs font-semibold flex items-center justify-center tabular-nums shadow-sm"
                             >
                               {cartQty}
                             </motion.span>
                           )}
                         </div>
 
-                        <div className="flex flex-col flex-1 p-3">
-                          <h4 className="text-[13px] font-semibold text-slate-900 leading-snug line-clamp-2 min-h-[2.25rem]">
+                        <div className="flex flex-col flex-1 p-2.5">
+                          <h2 className="text-[13px] font-semibold text-slate-900 leading-snug line-clamp-2 min-h-[2.25rem]">
                             {item.name}
-                          </h4>
-                          <div className="flex items-center gap-1.5 mt-1 min-w-0">
-                            {hasModifiers && <CustomisableBadge />}
-                            <span className="text-[11px] text-slate-400 truncate">
-                              {item.category?.name || "General"}
-                            </span>
-                          </div>
+                          </h2>
+                          <span className="mt-0.5 text-sm font-semibold text-slate-900 tabular-nums">
+                            {formatPrice(Number(item.price))}
+                          </span>
 
-                          <div className="flex items-center justify-between gap-2 mt-3">
-                            <span className="text-sm font-semibold text-slate-900 tabular-nums truncate">
-                              {formatMoney(Number(item.price))}
-                            </span>
-
-                            <div className="relative h-8 w-[84px] shrink-0" onClick={(e) => e.stopPropagation()}>
-                              <AnimatePresence mode="wait" initial={false}>
-                                {cartQty === 0 ? (
-                                  <motion.button
-                                    key="add"
+                          <div className="relative mt-2 h-9 any-pointer-coarse:h-11" onClick={(e) => e.stopPropagation()}>
+                            <AnimatePresence mode="wait" initial={false}>
+                              {cartQty === 0 ? (
+                                <motion.button
+                                  key="add"
+                                  type="button"
+                                  initial={{ opacity: 0, scale: 0.92 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  exit={{ opacity: 0, scale: 0.92 }}
+                                  transition={{ duration: 0.12 }}
+                                  onClick={() => handleItemCardClick(item)}
+                                  className={`absolute inset-0 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1 active:scale-[0.97] transition-colors cursor-pointer ${
+                                    hasModifiers
+                                      ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 hover:border-amber-400"
+                                      : "border-slate-200 bg-white text-slate-800 hover:border-[#D3232A] hover:text-[#D3232A]"
+                                  }`}
+                                >
+                                  {hasModifiers ? <SlidersHorizontal className="w-3 h-3" /> : <Plus className="w-3.5 h-3.5" />}
+                                  {hasModifiers ? "Customise" : "Add"}
+                                </motion.button>
+                              ) : (
+                                <motion.div
+                                  key="stepper"
+                                  initial={{ opacity: 0, scale: 0.92 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  exit={{ opacity: 0, scale: 0.92 }}
+                                  transition={{ duration: 0.12 }}
+                                  className="absolute inset-0 flex items-center justify-between rounded-lg bg-[#D3232A] text-white"
+                                >
+                                  <button
                                     type="button"
-                                    initial={{ opacity: 0, scale: 0.92 }}
-                                    animate={{ opacity: 1, scale: 1 }}
-                                    exit={{ opacity: 0, scale: 0.92 }}
-                                    transition={{ duration: 0.12 }}
+                                    onClick={() => handleItemDecrement(item)}
+                                    aria-label="Decrease quantity"
+                                    className="w-10 any-pointer-coarse:w-11 h-full flex items-center justify-center rounded-l-lg hover:bg-black/10 transition cursor-pointer"
+                                  >
+                                    <Minus className="w-3 h-3" />
+                                  </button>
+                                  <span className="text-xs font-semibold tabular-nums">{cartQty}</span>
+                                  <button
+                                    type="button"
                                     onClick={() => handleItemCardClick(item)}
-                                    className={`absolute inset-0 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1 active:scale-[0.97] transition-colors cursor-pointer ${
-                                      hasModifiers
-                                        ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 hover:border-amber-400"
-                                        : "border-slate-200 bg-white text-slate-800 hover:border-[#D3232A] hover:text-[#D3232A]"
-                                    }`}
+                                    aria-label={hasModifiers ? "Add another variation" : "Increase quantity"}
+                                    title={hasModifiers ? "Add another variation" : "Increase quantity"}
+                                    className="w-10 any-pointer-coarse:w-11 h-full flex items-center justify-center rounded-r-lg hover:bg-black/10 transition cursor-pointer"
                                   >
-                                    {hasModifiers ? <SlidersHorizontal className="w-3 h-3" /> : <Plus className="w-3.5 h-3.5" />}
-                                    {hasModifiers ? "Customise" : "Add"}
-                                  </motion.button>
-                                ) : (
-                                  <motion.div
-                                    key="stepper"
-                                    initial={{ opacity: 0, scale: 0.92 }}
-                                    animate={{ opacity: 1, scale: 1 }}
-                                    exit={{ opacity: 0, scale: 0.92 }}
-                                    transition={{ duration: 0.12 }}
-                                    className="absolute inset-0 flex items-center justify-between rounded-lg bg-[#D3232A] text-white"
-                                  >
-                                    <button
-                                      type="button"
-                                      onClick={() => handleItemDecrement(item)}
-                                      aria-label="Decrease quantity"
-                                      className="w-7 h-full flex items-center justify-center rounded-l-lg hover:bg-black/10 transition cursor-pointer"
-                                    >
-                                      <Minus className="w-3 h-3" />
-                                    </button>
-                                    <span className="text-xs font-semibold tabular-nums">{cartQty}</span>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleItemCardClick(item)}
-                                      aria-label={hasModifiers ? "Add another variation" : "Increase quantity"}
-                                      title={hasModifiers ? "Add another variation" : "Increase quantity"}
-                                      className="w-7 h-full flex items-center justify-center rounded-r-lg hover:bg-black/10 transition cursor-pointer"
-                                    >
-                                      <Plus className="w-3 h-3" />
-                                    </button>
-                                  </motion.div>
-                                )}
-                              </AnimatePresence>
-                            </div>
+                                    <Plus className="w-3 h-3" />
+                                  </button>
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
                           </div>
                         </div>
                       </motion.div>
@@ -1734,24 +1744,19 @@ export default function PosTerminalComponent() {
                         <DietMark type={getDietaryType(item)} />
                         <div className="min-w-0">
                           <p className="text-[13px] font-semibold text-slate-900 truncate">{item.name}</p>
-                          <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
-                            {hasModifiers && <CustomisableBadge />}
-                            <span className="text-[11px] text-slate-400 truncate">
-                              {item.category?.name || "General"}
-                            </span>
-                          </div>
+                          <p className="mt-0.5 text-xs text-slate-500 truncate">{item.category?.name || "General"}</p>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-4 shrink-0">
                         <span className="text-[13px] font-semibold text-slate-900 tabular-nums">
-                          {formatMoney(Number(item.price))}
+                          {formatPrice(Number(item.price))}
                         </span>
                         {cartQty === 0 ? (
                           <button
                             type="button"
                             onClick={() => handleItemCardClick(item)}
-                            className={`h-8 w-[84px] rounded-lg border text-xs font-semibold flex items-center justify-center gap-1 transition cursor-pointer ${
+                            className={`h-9 w-[104px] any-pointer-coarse:h-11 any-pointer-coarse:w-[116px] rounded-lg border text-xs font-semibold flex items-center justify-center gap-1 transition cursor-pointer ${
                               hasModifiers
                                 ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 hover:border-amber-400"
                                 : "border-slate-200 bg-white text-slate-800 hover:border-[#D3232A] hover:text-[#D3232A]"
@@ -1761,12 +1766,12 @@ export default function PosTerminalComponent() {
                             {hasModifiers ? "Customise" : "Add"}
                           </button>
                         ) : (
-                          <div className="h-8 w-[84px] flex items-center justify-between rounded-lg bg-[#D3232A] text-white">
+                          <div className="h-9 w-[104px] any-pointer-coarse:h-11 any-pointer-coarse:w-[116px] flex items-center justify-between rounded-lg bg-[#D3232A] text-white">
                             <button
                               type="button"
                               onClick={() => handleItemDecrement(item)}
                               aria-label="Decrease quantity"
-                              className="w-7 h-full flex items-center justify-center rounded-l-lg hover:bg-black/10 transition cursor-pointer"
+                              className="w-10 any-pointer-coarse:w-11 h-full flex items-center justify-center rounded-l-lg hover:bg-black/10 transition cursor-pointer"
                             >
                               <Minus className="w-3 h-3" />
                             </button>
@@ -1775,7 +1780,7 @@ export default function PosTerminalComponent() {
                               type="button"
                               onClick={() => handleItemCardClick(item)}
                               aria-label={hasModifiers ? "Add another variation" : "Increase quantity"}
-                              className="w-7 h-full flex items-center justify-center rounded-r-lg hover:bg-black/10 transition cursor-pointer"
+                              className="w-10 any-pointer-coarse:w-11 h-full flex items-center justify-center rounded-r-lg hover:bg-black/10 transition cursor-pointer"
                             >
                               <Plus className="w-3 h-3" />
                             </button>
@@ -1826,7 +1831,7 @@ export default function PosTerminalComponent() {
         {/* -- RIGHT: Order Ticket box (tablet & desktop), minimizable -- */}
         <aside
           className={`hidden md:flex shrink-0 h-full flex-col bg-white border border-slate-200/80 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.05)] overflow-hidden transition-[width] duration-300 ease-out ${
-            isCartMinimized ? "w-[72px]" : "w-[340px] lg:w-[380px]"
+            isCartMinimized ? "w-[72px]" : "w-[300px] xl:w-[360px]"
           }`}
         >
           {isCartMinimized ? (
@@ -1855,7 +1860,7 @@ export default function PosTerminalComponent() {
                       key={totalItemCount}
                       initial={{ scale: 0.6 }}
                       animate={{ scale: 1 }}
-                      className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-[#D3232A] text-white text-[10px] font-semibold flex items-center justify-center tabular-nums ring-2 ring-white"
+                      className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-[#D3232A] text-white text-[11px] font-semibold flex items-center justify-center tabular-nums ring-2 ring-white"
                     >
                       {totalItemCount}
                     </motion.span>
@@ -1878,14 +1883,14 @@ export default function PosTerminalComponent() {
               </button>
             </div>
           ) : (
-            <div className="flex flex-col h-full min-w-[340px]">
+            <div className="flex flex-col h-full min-w-[300px]">
               {/* Header */}
               <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-slate-100 shrink-0">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h2 className="font-heading text-[15px] font-bold text-slate-900">Current order</h2>
                     {totalItemCount > 0 && (
-                      <span className="h-5 px-2 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold flex items-center tabular-nums">
+                      <span className="h-5 px-2 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold flex items-center tabular-nums">
                         {totalItemCount}
                       </span>
                     )}
@@ -1899,7 +1904,7 @@ export default function PosTerminalComponent() {
                       onClick={clearCart}
                       title="Clear order"
                       aria-label="Clear order"
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                      className={`${iconButtonSize} rounded-lg flex items-center justify-center text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer`}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -1909,7 +1914,7 @@ export default function PosTerminalComponent() {
                     onClick={toggleCartMinimized}
                     title="Minimize order panel"
                     aria-label="Minimize order panel"
-                    className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer"
+                    className={`${iconButtonSize} rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer`}
                   >
                     <PanelRightClose className="w-4 h-4" />
                   </button>
@@ -1922,7 +1927,7 @@ export default function PosTerminalComponent() {
                   <div className="h-full flex flex-col items-center justify-center text-center px-6">
                     <Store className="w-7 h-7 text-slate-300" />
                     <p className="mt-3 text-[13px] font-semibold text-slate-700">No outlet selected</p>
-                    <p className="mt-1 text-xs text-slate-400">Select an outlet to start an order.</p>
+                    <p className="mt-1 text-xs text-slate-500">Select an outlet to start an order.</p>
                   </div>
                 ) : cart.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-center px-6">
@@ -1930,7 +1935,7 @@ export default function PosTerminalComponent() {
                       <ShoppingCart className="w-5 h-5 text-slate-300" />
                     </div>
                     <p className="mt-3 text-[13px] font-semibold text-slate-700">No items yet</p>
-                    <p className="mt-1 text-xs text-slate-400 max-w-[220px]">
+                    <p className="mt-1 text-xs text-slate-500 max-w-[220px]">
                       Tap a dish from the menu to add it to this order.
                     </p>
                   </div>
@@ -1966,7 +1971,7 @@ export default function PosTerminalComponent() {
                 <p className="text-[13px] font-semibold tabular-nums">
                   {totalItemCount} {totalItemCount === 1 ? "item" : "items"} · {formatMoney(billEstimate.total)}
                 </p>
-                <p className="text-[11px] text-white/60 truncate flex items-center gap-1">
+                <p className="text-xs text-white/75 truncate flex items-center gap-1">
                   {orderContextLabel} · View order <ChevronRight className="w-3 h-3" />
                 </p>
               </button>
@@ -1999,7 +2004,8 @@ export default function PosTerminalComponent() {
                 exit={{ y: "100%" }}
                 transition={{ type: "spring", stiffness: 380, damping: 38 }}
                 onClick={(e) => e.stopPropagation()}
-                className="mt-auto bg-white rounded-t-3xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl"
+                {...mobileCartDialog}
+                className="mt-auto outline-none bg-white rounded-t-3xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl"
               >
                 <div className="pt-2.5 flex justify-center">
                   <span className="w-10 h-1 rounded-full bg-slate-200" />
@@ -2014,7 +2020,7 @@ export default function PosTerminalComponent() {
                       type="button"
                       onClick={clearCart}
                       aria-label="Clear order"
-                      className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                      className="w-11 h-11 rounded-lg flex items-center justify-center text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -2022,7 +2028,7 @@ export default function PosTerminalComponent() {
                       type="button"
                       onClick={() => setIsMobileCartOpen(false)}
                       aria-label="Close"
-                      className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 cursor-pointer"
+                      className="w-11 h-11 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 cursor-pointer"
                     >
                       <X className="w-5 h-5" />
                     </button>
@@ -2031,7 +2037,7 @@ export default function PosTerminalComponent() {
 
                 <div className="flex-1 overflow-y-auto px-4 py-2">
                   {cart.length === 0 ? (
-                    <p className="py-10 text-center text-[13px] text-slate-400">No items in this order.</p>
+                    <p className="py-10 text-center text-[13px] text-slate-500">No items in this order.</p>
                   ) : (
                     <ul className="divide-y divide-slate-100">{renderCartLines()}</ul>
                   )}
@@ -2154,7 +2160,7 @@ export default function PosTerminalComponent() {
                 {/* Customer details */}
                 <section className="space-y-2">
                   <FieldLabel>
-                    Customer <span className="font-normal text-slate-400">· optional</span>
+                    Customer <span className="font-normal text-slate-500">· optional</span>
                   </FieldLabel>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="relative">
@@ -2182,7 +2188,7 @@ export default function PosTerminalComponent() {
                 <section className="space-y-2">
                   <FieldLabel>Coupon</FieldLabel>
                   {offlineCheckout ? (
-                    <p className="h-10 flex items-center px-3 rounded-xl border border-dashed border-slate-200 text-xs text-slate-400">
+                    <p className="h-10 flex items-center px-3 rounded-xl border border-dashed border-slate-200 text-xs text-slate-500">
                       Coupons need an internet connection.
                     </p>
                   ) : appliedCoupon ? (
@@ -2333,15 +2339,11 @@ export default function PosTerminalComponent() {
               <h3 className="font-heading mt-5 text-lg font-bold text-slate-900">
                 {completedOrderObj?.isOffline && completedOrderObj?.status === "COMPLETED"
                   ? "Paid · saved offline"
-                  : isKitchenDispatch
-                    ? "Sent to kitchen"
-                    : "Order placed"}
+                  : "Order placed"}
               </h3>
               <p className="mt-1 text-[13px] text-slate-500">
                 {completedOrderObj?.isOffline && completedOrderObj?.status === "COMPLETED"
                   ? "Saved on this device. It reaches the server as paid when the internet is back."
-                  : isKitchenDispatch
-                  ? "KOT dispatched to the kitchen and connected printer."
                   : kitchenCaps.isKotOnly
                     ? "KOT is ready for the thermal printer."
                     : kitchenCaps.isKdsOnly
@@ -2351,13 +2353,13 @@ export default function PosTerminalComponent() {
 
               <div className="mt-5 flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-left">
                 <div>
-                  <p className="text-[11px] text-slate-500">
-                    {isKitchenDispatch ? "Kitchen ticket" : "Bill / ticket"}
+                  <p className="text-xs text-slate-500">
+                    Bill / ticket
                   </p>
-                  <p className="font-mono text-sm font-semibold text-slate-900">{displayCompletedOrderId}</p>
+                  <p className="font-mono text-sm font-semibold text-slate-900">{ticketNo(completedOrderObj)}</p>
                 </div>
-                <span className="h-6 px-2 rounded-md bg-white border border-slate-200 text-[10px] font-semibold uppercase tracking-wider text-slate-600 flex items-center">
-                  {isKitchenDispatch ? "Kitchen" : kitchenCaps.mode}
+                <span className="h-6 px-2 rounded-md bg-white border border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-600 flex items-center">
+                  {kitchenCaps.mode}
                 </span>
               </div>
 
@@ -2370,16 +2372,14 @@ export default function PosTerminalComponent() {
                   Start next order
                   <ChevronRight className="w-4 h-4" />
                 </button>
-                {!isKitchenDispatch && (
-                  <button
-                    type="button"
-                    onClick={() => setPrintingOrder(completedOrderObj)}
-                    className="w-full h-11 rounded-xl border border-slate-200 text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <Printer className="w-4 h-4 text-slate-400" />
-                    Print customer bill
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setPrintingOrder(completedOrderObj)}
+                  className="w-full h-11 rounded-xl border border-slate-200 text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Printer className="w-4 h-4 text-slate-400" />
+                  Print customer bill
+                </button>
               </div>
             </div>
           )}
@@ -2423,7 +2423,7 @@ export default function PosTerminalComponent() {
                   type="button"
                   onClick={() => setCustomizingItem(null)}
                   aria-label="Close"
-                  className="w-8 h-8 -mr-1.5 -mt-0.5 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer shrink-0"
+                  className="w-8 h-8 -mr-1.5 -mt-0.5 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer shrink-0"
                 >
                   <X className="w-[18px] h-[18px]" />
                 </button>
@@ -2444,7 +2444,7 @@ export default function PosTerminalComponent() {
                       <div className="flex items-start justify-between gap-3 mb-2">
                         <div className="min-w-0">
                           <p className="text-[13px] font-semibold text-slate-900">{group.name}</p>
-                          <p className="text-[11px] text-slate-500 mt-0.5">
+                          <p className="text-xs text-slate-500 mt-0.5">
                             {isSingleSelect
                               ? "Choose 1"
                               : isRequired
@@ -2457,7 +2457,7 @@ export default function PosTerminalComponent() {
                         </div>
                         {isRequired && (
                           <span
-                            className={`h-5 px-2 rounded-md text-[10px] font-semibold flex items-center gap-1 shrink-0 ${
+                            className={`h-5 px-2 rounded-md text-[11px] font-semibold flex items-center gap-1 shrink-0 ${
                               isSatisfied ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"
                             }`}
                           >
@@ -2535,7 +2535,7 @@ export default function PosTerminalComponent() {
                                   {mod.name}
                                 </span>
                               </span>
-                              <span className={`text-xs tabular-nums shrink-0 ${modPrice > 0 ? "font-semibold text-slate-800" : "text-slate-400"}`}>
+                              <span className={`text-xs tabular-nums shrink-0 ${modPrice > 0 ? "font-semibold text-slate-800" : "text-slate-500"}`}>
                                 {isVariantGroup
                                   ? formatMoney(modPrice)
                                   : modPrice > 0
@@ -2589,7 +2589,7 @@ export default function PosTerminalComponent() {
                     );
                     setCustomizingItem(null);
                   }}
-                  className="flex-1 h-11 px-4 rounded-xl bg-[#D3232A] hover:bg-[#b01e23] text-white text-[13px] font-semibold shadow-sm transition flex items-center justify-between cursor-pointer disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none disabled:cursor-not-allowed"
+                  className="flex-1 h-11 px-4 rounded-xl bg-[#D3232A] hover:bg-[#b01e23] text-white text-[13px] font-semibold shadow-sm transition flex items-center justify-between cursor-pointer disabled:bg-slate-200 disabled:text-slate-600 disabled:shadow-none disabled:cursor-not-allowed"
                 >
                   <span>{customizationCalculations.isValid ? "Add to order" : "Make required choices"}</span>
                   <span className="tabular-nums">{formatMoney(customizationCalculations.finalTotal)}</span>
@@ -2606,7 +2606,8 @@ export default function PosTerminalComponent() {
             onClick={() => setPrintingOrder(null)}
           >
             <div
-              className="bg-white rounded-2xl overflow-hidden shadow-[0_24px_64px_-16px_rgba(15,23,42,0.35)] max-w-md w-full"
+              {...receiptDialog}
+              className="outline-none bg-white rounded-2xl overflow-hidden shadow-[0_24px_64px_-16px_rgba(15,23,42,0.35)] max-w-md w-full"
               onClick={(e) => e.stopPropagation()}
             >
               <ThermalReceipt

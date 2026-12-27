@@ -145,6 +145,7 @@ const newSettlementKey = () =>
 // ── Status helpers ─────────────────────────────────────────────────────────────
 
 import { useSocket } from "@/lib/useSocket";
+import { useTabsPill } from "@/lib/useTabsPill";
 import { APP_META, appOrderLabel, riderText } from "@/lib/appOrder";
 import SwiggySupport from "@/components/orders/SwiggySupport";
 
@@ -843,6 +844,8 @@ export default function LiveOrdersPage() {
     },
     // QR can be added here when enum values are ready
   ];
+  // Counts are part of the key: a tab gets wider at 10 orders, and the pill has to follow
+  const channelBarRef = useTabsPill([selectedSourceFilter, ...channelTabs.map((tab) => tab.count)].join());
 
   const statusFilterTabs = [
     { id: "ALL", label: "All" },
@@ -899,7 +902,8 @@ export default function LiveOrdersPage() {
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4">
             {/* Channel Tabs */}
             {!isStaffRole && (
-              <div className="flex bg-slate-100/80 p-1 rounded-xl w-full sm:w-fit border border-slate-200/50 overflow-x-auto min-w-0">
+              <div ref={channelBarRef} role="group" aria-label="Order channel" className="relative flex bg-slate-100/80 p-1 rounded-xl w-full sm:w-fit border border-slate-200/50 overflow-x-auto min-w-0">
+                <span className="t-tabs-pill t-tabs-glide border border-slate-200 shadow-sm" aria-hidden="true" />
                 {channelTabs.map((tab) => {
                   const Icon = tab.icon;
                   const isActive = selectedSourceFilter === tab.id;
@@ -907,14 +911,15 @@ export default function LiveOrdersPage() {
                     <button
                       key={tab.id}
                       type="button"
+                      aria-pressed={isActive}
                       onClick={() => {
                         setSelectedSourceFilter(tab.id);
                         setSelectedStatusFilter("ALL");
                       }}
-                      className={`flex items-center justify-center gap-2 px-3 sm:px-4 py-1.5 text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap ${
+                      className={`relative z-[1] flex items-center justify-center gap-2 px-3 sm:px-4 py-1.5 text-[11px] sm:text-xs font-bold transition-colors whitespace-nowrap rounded-lg border border-transparent ${
                         isActive
-                          ? "bg-white text-[#1B2A4A] shadow-sm rounded-lg border border-slate-200"
-                          : "text-slate-500 hover:text-slate-800 hover:bg-white/50 rounded-lg border border-transparent"
+                          ? "text-[#1B2A4A]"
+                          : "text-slate-500 hover:text-slate-800 hover:bg-white/50"
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />

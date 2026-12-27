@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { useDialogKeyboard } from "@/lib/useDialogKeyboard";
 import { useOpenTransition } from "@/lib/useOpenTransition";
 
 const MODAL_TIMING = { openVar: "--modal-open-dur", closeVar: "--modal-close-dur" };
@@ -30,6 +31,7 @@ interface TModalProps {
 export function TModal({ open, onClose, className, children }: TModalProps) {
   const { mounted, stateClass } = useModalTransition(open);
   const [shownChildren, setShownChildren] = useState(children);
+  const dialogProps = useDialogKeyboard(open, onClose);
 
   if (open && children !== shownChildren) setShownChildren(children);
 
@@ -41,7 +43,8 @@ export function TModal({ open, onClose, className, children }: TModalProps) {
       onClick={onClose}
     >
       <div
-        className={cn("t-modal flex w-full justify-center", stateClass)}
+        {...dialogProps}
+        className={cn("t-modal flex w-full justify-center outline-none", stateClass)}
         onClick={(e) => e.stopPropagation()}
       >
         {open ? children : shownChildren}

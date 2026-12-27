@@ -84,18 +84,18 @@ export default function RightNowCard({ orders }: RightNowCardProps) {
         </div>
       </div>
 
-      <dl className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 px-3 py-3">
+      <dl className="flex justify-between gap-3 rounded-xl bg-slate-50 px-3 py-3">
         <div>
           <dt className="text-xs text-slate-500">Open</dt>
-          <dd className="text-xl font-bold text-slate-900 tabular-nums">{orders.length}</dd>
+          <dd className="whitespace-nowrap text-xl font-bold text-slate-900 tabular-nums">{orders.length}</dd>
         </div>
         <div>
           <dt className="text-xs text-slate-500">Unsettled</dt>
-          <dd className="text-xl font-bold text-slate-900 tabular-nums">{inr(total)}</dd>
+          <dd className="whitespace-nowrap text-xl font-bold text-slate-900 tabular-nums">{inr(total)}</dd>
         </div>
         <div>
           <dt className="text-xs text-slate-500">Oldest</dt>
-          <dd className="text-xl font-bold text-slate-900 tabular-nums">{age(oldest?.createdAt ?? null) ?? "—"}</dd>
+          <dd className="whitespace-nowrap text-xl font-bold text-slate-900 tabular-nums">{age(oldest?.createdAt ?? null) ?? "—"}</dd>
         </div>
       </dl>
 

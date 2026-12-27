@@ -19,6 +19,7 @@ import TopSellersCard from "@/components/dashboard/TopSellersCard";
 import SlowMoversCard from "@/components/dashboard/SlowMoversCard";
 import { useBranch } from "@/lib/BranchContext";
 import { useIsPro } from "@/lib/plan";
+import { useTabsPill } from "@/lib/useTabsPill";
 import { useGetKpisQuery, useGetTopSellingItemsQuery } from "@/redux/slices/dashboardApiSlice";
 import { Order, useGetOrdersQuery } from "@/redux/slices/orderApiSlice";
 import { CustomDatePicker } from "@/components/ui/custom-date-picker";
@@ -94,6 +95,7 @@ export default function MasterDashboardPage(props?: PageProps) {
 
   // Owners judge the business by the month; "Today" is one click away
   const [dateRange, setDateRange] = useState<RangeType>("THIS_MONTH");
+  const rangeBarRef = useTabsPill(dateRange);
   const [startDate, setStartDate] = useState<string>(istDate(7));
   const [endDate, setEndDate] = useState<string>(istDate());
 
@@ -204,14 +206,15 @@ export default function MasterDashboardPage(props?: PageProps) {
               </div>
 
               <div className="flex max-w-full flex-wrap items-center gap-3">
-                <div className="flex max-w-full flex-wrap sm:flex-nowrap items-center sm:overflow-x-auto bg-slate-100/70 p-1 rounded-xl border border-slate-200" role="group" aria-label="Date range">
+                <div ref={rangeBarRef} className="relative flex max-w-full flex-wrap sm:flex-nowrap items-center sm:overflow-x-auto bg-slate-100/70 p-1 rounded-xl border border-slate-200" role="group" aria-label="Date range">
+                  <span className="t-tabs-pill t-tabs-glide border border-slate-200 shadow-xs" aria-hidden="true" />
                   {RANGE_OPTIONS.map((opt) => (
                     <button
                       key={opt.value}
                       onClick={() => setDateRange(opt.value)}
                       aria-pressed={dateRange === opt.value}
-                      className={`shrink-0 whitespace-nowrap px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
-                        dateRange === opt.value ? "bg-white shadow-xs border border-slate-200 text-slate-800" : "text-slate-500 hover:text-slate-800"
+                      className={`relative z-[1] shrink-0 whitespace-nowrap px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 ${
+                        dateRange === opt.value ? "text-slate-800" : "text-slate-500 hover:text-slate-800"
                       }`}
                     >
                       {opt.value === "CUSTOM" && <Calendar className="h-3.5 w-3.5" />}

@@ -5,12 +5,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 /** Writes the selected tab's box onto the bar's `.t-tabs-pill` (transitions.dev tabs sliding). */
 function movePill(bar: HTMLElement, animate: boolean) {
   const pill = bar.querySelector<HTMLElement>(".t-tabs-pill");
-  const tab = bar.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+  const tab = bar.querySelector<HTMLElement>('[role="tab"][aria-selected="true"], [aria-pressed="true"]');
   if (!pill || !tab) return;
 
   const apply = () => {
-    pill.style.transform = `translateX(${tab.offsetLeft}px)`;
-    pill.style.width = `${tab.offsetWidth}px`;
+    // Each edge is set on its own, so .t-tabs-glide can let the front one lead
+    pill.dataset.dir = tab.offsetLeft < parseFloat(pill.style.left || "0") ? "left" : "right";
+    pill.style.left = `${tab.offsetLeft}px`;
+    pill.style.right = `${bar.clientWidth - tab.offsetLeft - tab.offsetWidth}px`;
     pill.style.top = `${tab.offsetTop}px`;
     pill.style.height = `${tab.offsetHeight}px`;
     pill.style.borderRadius = getComputedStyle(tab).borderRadius;
@@ -30,7 +32,8 @@ function movePill(bar: HTMLElement, animate: boolean) {
 
 /**
  * Slides a `.t-tabs-pill` under the active tab. Put the returned callback ref on
- * the (position: relative) tab bar, mark tabs with role="tab" + aria-selected,
+ * the (position: relative) tab bar, mark tabs with role="tab" + aria-selected
+ * (or buttons with aria-pressed),
  * and pass the active tab's key so the pill moves when it changes.
  */
 export function useTabsPill(activeKey: string) {

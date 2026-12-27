@@ -40,7 +40,12 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   // Read synchronously on client so navigating between pages never flashes expanded -> collapsed
-  const [isCollapsed, setIsCollapsed] = useState<boolean>(getInitialCollapsed);
+  // The POS starts with the slim sidebar on tablets, where the menu needs the width
+  const [isCollapsed, setIsCollapsed] = useState<boolean>(
+    () =>
+      getInitialCollapsed() ||
+      (pathname === "/pos" && typeof window !== "undefined" && window.innerWidth >= 1024 && window.innerWidth < 1280)
+  );
   const [isAnimating, setIsAnimating] = useState(false);
   const [mounted, setMounted] = useState(false);
 

@@ -35,6 +35,7 @@ import {
 import { cn } from "@/lib/utils";
 import { QRCodeSVG } from "../common/QRCodeSVG";
 import { showToast } from "@/lib/toast";
+import { useTabsPill } from "@/lib/useTabsPill";
 
 type FilterType = "ALL" | "AVAILABLE" | "OCCUPIED";
 
@@ -60,6 +61,7 @@ export default function TableManagementComponent() {
   // Toolbar state
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterType>("ALL");
+  const filterBarRef = useTabsPill(filter);
 
   // Add tables modal
   const [showAddModal, setShowAddModal] = useState(false);
@@ -514,13 +516,15 @@ export default function TableManagementComponent() {
             />
           </div>
 
-          <div className="flex bg-slate-100/50 backdrop-blur-md p-1 rounded-[14px] border border-black/5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] shrink-0 overflow-x-auto scrollbar-none w-full md:w-auto">
+          <div ref={filterBarRef} role="group" aria-label="Table status" className="relative flex bg-slate-100/50 backdrop-blur-md p-1 rounded-[14px] border border-black/5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] shrink-0 overflow-x-auto scrollbar-none w-full md:w-auto">
+            <span className="t-tabs-pill t-tabs-glide shadow-sm" aria-hidden="true" />
             {(["ALL", "AVAILABLE", "OCCUPIED"] as FilterType[]).map((f) => (
               <button
                 key={f}
+                aria-pressed={filter === f}
                 onClick={() => setFilter(f)}
-                className={`px-4 py-1.5 rounded-[10px] text-xs font-extrabold transition whitespace-nowrap cursor-pointer ${filter === f
-                    ? "bg-white text-[#1B2A4A] shadow-sm"
+                className={`relative z-[1] px-4 py-1.5 rounded-[10px] text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${filter === f
+                    ? "text-[#1B2A4A]"
                     : "text-slate-500 hover:text-slate-800 hover:bg-slate-200/50"
                   }`}
               >

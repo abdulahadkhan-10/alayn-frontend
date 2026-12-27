@@ -125,6 +125,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
                   <Skeleton width={140} height={28} borderRadius={8} />
                 ) : branches.length > 0 ? (
                   <select
+                    aria-label="Outlet"
                     value={activeBranch?.id || ""}
                     onChange={handleOutletChange}
                     className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-bold text-gray-700 shadow-sm focus:border-[#D3232A] focus:outline-none focus:ring-1 focus:ring-[#D3232A] cursor-pointer"
