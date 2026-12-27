@@ -6,7 +6,7 @@ import { formatPaise } from "@/lib/splitPayment";
 import { buildUpiPayUrl } from "@/lib/upi";
 
 interface UpiPayQrProps {
-  /** The outlet's UPI ID (Settings → General → UPI VPA) */
+  /** The outlet's UPI ID (Settings → General → Printed bill) */
   upiId: string | null | undefined;
   payeeName: string;
   amountPaise: number;
@@ -22,7 +22,7 @@ export default function UpiPayQr({ upiId, payeeName, amountPaise, note, size = 1
   if (!url) {
     return (
       <p className="text-[11px] text-slate-600 bg-white border border-dashed border-slate-300 rounded-lg px-2.5 py-2">
-        No UPI ID set for this outlet. Add it in <span className="font-semibold">Settings → General → UPI VPA</span> to show a
+        No UPI ID set for this outlet. Add it in <span className="font-semibold">Settings → General → Printed bill</span> to show a
         payment QR here.
       </p>
     );
