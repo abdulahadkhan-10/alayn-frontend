@@ -14,6 +14,12 @@ const mutationSuccessMessages: Record<string, { title: string; message?: string 
 
   // Outlets
   createOutlet: { title: "Outlet Created!", message: "New branch outlet added successfully." },
+  updateTaxRates: { title: "GST and service charge saved" },
+  updateReceiptDetails: { title: "Printed bill saved" },
+  updateKitchenMode: { title: "Kitchen orders saved" },
+  updateTableOrderMode: { title: "Table QR codes saved" },
+  updateAttendanceRules: { title: "Clock-in times saved" },
+  updateLocation: { title: "Outlet location saved" },
 
   // Employees & Workforce
   createEmployee: { title: "Employee Added", message: "New employee profile registered successfully." },
@@ -83,8 +89,8 @@ export const rtkQueryToastMiddleware: Middleware = () => (next) => (action: any)
 
   // Ignore internal/silent background mutations to avoid spamming the user
   // (the Swiggy & Zomato screen shows its own result: a menu with problems is a "success" that sent nothing; the POS
-  // shows its own message with the ticket number)
-  const silentEndpoints = ["refreshToken", "markAsRead", "markAllAsRead", "deleteNotification", "pushAppMenu", "setAppStoreOpen", "createOrder"];
+  // shows its own message with the ticket number; report emails save three schedules at once and show one message)
+  const silentEndpoints = ["refreshToken", "markAsRead", "markAllAsRead", "deleteNotification", "pushAppMenu", "setAppStoreOpen", "createOrder", "saveReportSchedule", "sendTestReportEmail", "resolveMapLink"];
   if (silentEndpoints.includes(endpointName)) {
     return next(action);
   }

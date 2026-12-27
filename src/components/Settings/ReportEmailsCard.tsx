@@ -3,7 +3,7 @@
 import SkeletonCard from "@/components/ui/SkeletonCard";
 import React, { useState } from "react";
 import { toast } from "react-toastify";
-import { Mail, Send, X } from "lucide-react";
+import { Send, X } from "lucide-react";
 import { useAppSelector } from "@/redux/store/hooks";
 import {
   useGetReportOptionsQuery,
@@ -89,17 +89,9 @@ interface FormValues {
 
 function CardShell({ action, children }: { action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-        <div>
-          <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <Mail className="h-5 w-5 text-[#D3232A]" />
-            Report Emails
-          </h3>
-          <p className="text-xs text-slate-500 mt-1">
-            Get your sales report as a PDF in your inbox, compared with the period before. Times are India time.
-          </p>
-        </div>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-600">Each report is a PDF that compares your sales with the period before.</p>
         {action}
       </div>
       {children}

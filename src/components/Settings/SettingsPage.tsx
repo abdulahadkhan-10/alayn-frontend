@@ -23,32 +23,36 @@ import {
   Palmtree,
   Calendar,
   Plus,
-  Trash2,
   Building2,
+  ChefHat,
   Clock,
-  Printer,
-  Monitor,
-  Layers,
-  CheckCircle2,
-  AlertCircle,
-  X,
+  Mail,
   Store,
-  ShieldCheck,
   Percent,
   Receipt,
-  FileText,
-  Phone,
   QrCode,
   MapPin,
-  Smartphone,
-  CreditCard,
-  UtensilsCrossed,
   Tag,
 } from "lucide-react";
 import CouponsSettingsTab from "./CouponsSettingsTab";
 import ReportEmailsCard from "./ReportEmailsCard";
+import SettingsSection, { SettingsOption } from "./SettingsSection";
+import SkeletonCard from "@/components/ui/SkeletonCard";
+import { toast } from "react-toastify";
 import Skeleton, { SkeletonTheme } from "react-loading-skeleton";
 import "react-loading-skeleton/dist/skeleton.css";
+
+const KITCHEN_MODES = [
+  { id: "KOT", title: "Printed slips", description: "Every order prints a paper slip (KOT) for the cooks." },
+  { id: "KDS", title: "Kitchen screen", description: "Orders show on the Kitchen Dispatch page. No paper slips." },
+  { id: "HYBRID", title: "Slips and screen", description: "Cooks get a paper slip, and orders also show on the Kitchen Dispatch page." },
+] as const;
+
+const FIELD_LABEL = "mb-1 block text-sm font-semibold text-slate-700";
+const FIELD =
+  "w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#1B2A4A] disabled:cursor-not-allowed disabled:bg-slate-100";
+const SAVE_BUTTON =
+  "inline-flex min-h-10 cursor-pointer items-center rounded-xl bg-[#1B2A4A] px-5 text-sm font-bold text-white transition-colors hover:bg-[#14203a] disabled:cursor-not-allowed disabled:opacity-50";
 
 export default function SettingsPage() {
   const { activeBranch } = useBranch();
@@ -61,6 +65,7 @@ export default function SettingsPage() {
 
   const [activeTab, setActiveTab] = useState<"HOLIDAYS" | "GENERAL" | "COUPONS">("HOLIDAYS");
   const tabsBarRef = useTabsPill(activeTab);
+  const [openSection, setOpenSection] = useState<string | null>(null);
   // Attendance rules are stored on the outlet in the backend so they apply to every employee's device
   const [earlyBufferMins, setEarlyBufferMins] = useState<number>(30);
   const [lateGraceMins, setLateGraceMins] = useState<number>(30);
@@ -138,9 +143,9 @@ export default function SettingsPage() {
             setLocationName(res.name || "Location from Google Maps");
             setAddressSearchResults([]);
             setAddressSearchQuery("");
-            setFeedbackMsg("Location extracted from Google Maps!");
+            toast.info("Location found. Press Save location to keep it.");
           } else {
-            setFeedbackMsg("Could not extract coordinates from link.");
+            toast.error("Could not extract coordinates from link.");
           }
         } else {
           const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(addressSearchQuery)}&limit=5&addressdetails=1&accept-language=en`);
@@ -154,7 +159,7 @@ export default function SettingsPage() {
       } catch (err) {
         setAddressSearchResults([]);
         if (addressSearchQuery.includes('google.com') || addressSearchQuery.includes('goo.gl')) {
-          setFeedbackMsg("Failed to resolve Google Maps link.");
+          toast.error("Failed to resolve Google Maps link.");
         }
       } finally {
         setIsSearchingAddress(false);
@@ -184,13 +189,17 @@ export default function SettingsPage() {
         setLatitude(Number(currentOutlet.latitude));
         setLongitude(Number(currentOutlet.longitude));
         fetchLocationName(Number(currentOutlet.latitude), Number(currentOutlet.longitude));
+      } else {
+        // Don't leave the previous outlet's spot on screen, where Save would copy it to this one
+        setLatitude(null);
+        setLongitude(null);
+        setLocationName(null);
       }
-      if (currentOutlet.geofenceRadius) setGeofenceRadius(Number(currentOutlet.geofenceRadius));
+      setGeofenceRadius(Number(currentOutlet.geofenceRadius) || 100);
     }
   }, [currentOutlet]);
 
   const holidays = holidaysData?.data || [];
-  const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
 
   // Holiday Form State
   const [holidayForm, setHolidayForm] = useState({
@@ -205,7 +214,6 @@ export default function SettingsPage() {
     e.preventDefault();
     try {
       await createHoliday(holidayForm).unwrap();
-      setFeedbackMsg("Outlet Holiday / Closure saved successfully!");
       setHolidayForm({
         name: "",
         startDate: new Date().toISOString().split("T")[0],
@@ -213,8 +221,8 @@ export default function SettingsPage() {
         type: "FESTIVAL",
         description: "",
       });
-    } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || "Failed to add outlet holiday");
+    } catch {
+      // The app-wide message already says what went wrong
     }
   };
 
@@ -225,7 +233,7 @@ export default function SettingsPage() {
     const sgst = parseFloat(sgstInput);
     const serviceTax = parseFloat(serviceTaxInput) || 0;
     if (isNaN(cgst) || isNaN(sgst) || cgst < 0 || sgst < 0 || serviceTax < 0) {
-      setFeedbackMsg("Please enter valid positive tax percentage values.");
+      toast.error("Please enter valid positive tax percentage values.");
       return;
     }
     try {
@@ -236,11 +244,8 @@ export default function SettingsPage() {
         serviceTaxRate: serviceTax,
         gstRegistrationType,
       }).unwrap();
-      const scopeLabel = targetOutletId === "all" ? "ALL Outlets" : (currentOutlet?.name || "selected branch");
-      const gstSummary = gstRegistrationType === "REGULAR" ? `${cgst}% CGST + ${sgst}% SGST` : `${gstRegistrationType} Scheme (No GST)`;
-      setFeedbackMsg(`Tax Rates updated successfully for ${scopeLabel}! (${gstSummary} • ${serviceTax}% Service Charge)`);
-    } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || "Failed to update tax rates.");
+    } catch {
+      // The app-wide message already says what went wrong
     }
   };
 
@@ -256,49 +261,28 @@ export default function SettingsPage() {
         receiptFooter: footerInput.trim() || undefined,
         upiId: upiIdInput.trim() || undefined,
       }).unwrap();
-      const scopeLabel = targetOutletId === "all" ? "ALL Outlets" : (currentOutlet?.name || "selected branch");
-      setFeedbackMsg(`AlaynAI Receipt & GST Configuration updated successfully for ${scopeLabel}!`);
-    } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || "Failed to update receipt details.");
+    } catch {
+      // The app-wide message already says what went wrong
     }
   };
 
-  const handleSaveKitchenMode = async (mode: "KOT" | "KDS" | "HYBRID") => {
-    setKitchenModeInput(mode);
-    const targetOutletId = activeBranch?.id || "all";
+  const handleSaveKitchenMode = async () => {
     try {
-      await updateKitchenMode({ outletId: targetOutletId, kitchenMode: mode }).unwrap();
-      const modeLabel =
-        mode === "KOT"
-          ? "KOT Thermal Print Mode"
-          : mode === "KDS"
-          ? "KDS Screen Mode"
-          : "Hybrid Mode (Both KOT + KDS)";
-      setFeedbackMsg(`Kitchen Operating Mode updated to ${modeLabel}!`);
-    } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || "Failed to update kitchen operating mode.");
+      await updateKitchenMode({ outletId: activeBranch?.id || "all", kitchenMode: kitchenModeInput }).unwrap();
+    } catch {
+      // The app-wide message already says what went wrong
     }
   };
 
-  const handleSaveTableOrderMode = async (mode: "WAITER_SERVICE" | "ORDER_AND_PAY", allowCounterPay?: boolean) => {
-    setTableOrderModeInput(mode);
-    const counterPay = allowCounterPay !== undefined ? allowCounterPay : allowPayAtCounterInput;
-    if (allowCounterPay !== undefined) {
-      setAllowPayAtCounterInput(allowCounterPay);
-    }
-    const targetOutletId = activeBranch?.id || "all";
+  const handleSaveTableOrderMode = async () => {
     try {
       await updateTableOrderMode({
-        outletId: targetOutletId,
-        tableOrderMode: mode,
-        allowPayAtCounter: counterPay,
+        outletId: activeBranch?.id || "all",
+        tableOrderMode: tableOrderModeInput,
+        allowPayAtCounter: allowPayAtCounterInput,
       }).unwrap();
-      const modeLabel = mode === "ORDER_AND_PAY"
-        ? "Direct Order & Pay Mode (QR Self-Checkout)"
-        : "Waiter Service Mode (Staff Orders & Digital Menu)";
-      setFeedbackMsg(`Dining & Table Ordering Mode updated to ${modeLabel}!`);
-    } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || "Failed to update dining order mode.");
+    } catch {
+      // The app-wide message already says what went wrong
     }
   };
 
@@ -309,15 +293,9 @@ export default function SettingsPage() {
     const targetOutletId = activeBranch?.id || "all";
     try {
       await updateAttendanceRules({ outletId: targetOutletId, ...next }).unwrap();
-      const scopeLabel = targetOutletId === "all" ? "ALL Outlets" : (currentOutlet?.name || "selected branch");
-      setFeedbackMsg(
-        `Attendance rules updated for ${scopeLabel}: early clock-in ${next.earlyBufferMinutes} mins, late grace ${next.lateGraceMinutes} mins.`
-      );
-    } catch (err) {
+    } catch {
       setEarlyBufferMins(previous.early);
       setLateGraceMins(previous.grace);
-      const message = (err as { data?: { message?: string } })?.data?.message;
-      setFeedbackMsg(message || "Failed to update attendance rules.");
     }
   };
 
@@ -329,20 +307,20 @@ export default function SettingsPage() {
           setLongitude(position.coords.longitude);
           fetchLocationName(position.coords.latitude, position.coords.longitude);
         },
-        (error) => {
-          setFeedbackMsg("Location access denied or unavailable.");
+        () => {
+          toast.error("Couldn't get your location. Allow location in your browser, or type the address.");
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
       );
     } else {
-      setFeedbackMsg("Geolocation is not supported by your browser.");
+      toast.error("Geolocation is not supported by your browser.");
     }
   };
 
   const handleSaveLocation = async () => {
     const targetOutletId = activeBranch?.id || "all";
     if (latitude === null || longitude === null) {
-      setFeedbackMsg("Please capture location first.");
+      toast.error("Find your outlet first.");
       return;
     }
     try {
@@ -352,72 +330,81 @@ export default function SettingsPage() {
         longitude,
         geofenceRadius,
       }).unwrap();
-      const scopeLabel = targetOutletId === "all" ? "ALL Outlets" : (currentOutlet?.name || "selected branch");
-      setFeedbackMsg(`Geofence Location updated successfully for ${scopeLabel}!`);
-    } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || "Failed to update location details.");
+    } catch {
+      // The app-wide message already says what went wrong
     }
   };
+
+  // The list shows what is saved, not what is being edited
+  const scopeName = activeBranch?.id === "all" ? "all outlets" : currentOutlet?.name || activeBranch?.name || "your outlet";
+  const savedTableMode = currentOutlet?.tableOrderMode || "WAITER_SERVICE";
+  const savedKitchenMode = currentOutlet?.kitchenMode || "HYBRID";
+  const tableModeChanged =
+    tableOrderModeInput !== savedTableMode || allowPayAtCounterInput !== (currentOutlet?.allowPayAtCounter ?? true);
+  const chargesGst = (currentOutlet?.gstRegistrationType || "REGULAR") === "REGULAR";
+  const gstPercent = Number(currentOutlet?.cgstRateDecimal ?? 2.5) + Number(currentOutlet?.sgstRateDecimal ?? 2.5);
+  const serviceChargePercent = Number(currentOutlet?.serviceTaxRateDecimal ?? 0);
+  const taxSummary = [
+    chargesGst ? `${Number(gstPercent.toFixed(2))}% GST` : "No GST",
+    serviceChargePercent > 0 && `${serviceChargePercent}% service charge`,
+  ].filter(Boolean).join(" + ");
+  const gstinMissing = chargesGst && !currentOutlet?.gstin;
+  const hasSavedLocation = !!(currentOutlet?.latitude && currentOutlet?.longitude);
+  const section = (id: string) => ({
+    id,
+    open: openSection === id,
+    onToggle: () => setOpenSection(openSection === id ? null : id),
+  });
 
   return (
     <>
       <div className="max-w-[1500px] mx-auto space-y-6">
         {/* Header */}
         <PageHeader
-          title="Store Settings & Configuration"
-          subtitle="Manage store holidays, operating schedules, policies, and branch configuration."
+          title="Settings"
+          subtitle="Holidays, billing, kitchen and staff rules for your outlet."
           actions={
-          <div ref={tabsBarRef} role="tablist" className="relative flex items-center gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <div ref={tabsBarRef} role="tablist" className="relative flex items-center gap-0.5 sm:gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
             <span className="t-tabs-pill shadow-sm" aria-hidden="true" />
             <button
               role="tab"
               aria-selected={activeTab === "HOLIDAYS"}
               onClick={() => setActiveTab("HOLIDAYS")}
-              className={`relative z-[1] inline-flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${activeTab === "HOLIDAYS"
+              className={`relative z-[1] inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${activeTab === "HOLIDAYS"
                   ? "text-[#D3232A]"
                   : "text-slate-600 hover:text-slate-900"
                 }`}
             >
               <Palmtree className="h-4 w-4" />
-              Outlet Holidays & Closures
+              Holidays
             </button>
             <button
               role="tab"
               aria-selected={activeTab === "GENERAL"}
               onClick={() => setActiveTab("GENERAL")}
-              className={`relative z-[1] inline-flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${activeTab === "GENERAL"
+              className={`relative z-[1] inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${activeTab === "GENERAL"
                   ? "text-[#D3232A]"
                   : "text-slate-600 hover:text-slate-900"
                 }`}
             >
               <Store className="h-4 w-4" />
-              General Preferences
+              General
             </button>
             <button
               role="tab"
               aria-selected={activeTab === "COUPONS"}
               onClick={() => setActiveTab("COUPONS")}
-              className={`relative z-[1] inline-flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${activeTab === "COUPONS"
+              className={`relative z-[1] inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${activeTab === "COUPONS"
                   ? "text-[#D3232A]"
                   : "text-slate-600 hover:text-slate-900"
                 }`}
             >
               <Tag className="h-4 w-4" />
-              Customer Coupons
+              Coupons
             </button>
           </div>
           }
         />
-
-        {/* Feedback Banner */}
-        {feedbackMsg && (
-          <div className="flex items-center justify-between bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 rounded-lg text-sm font-medium">
-            <span>{feedbackMsg}</span>
-            <button onClick={() => setFeedbackMsg(null)}>
-              <X className="h-4 w-4 text-blue-600 hover:text-blue-900" />
-            </button>
-          </div>
-        )}
 
         {activeTab === "HOLIDAYS" && (
           /* Outlet Holidays & Store Closures View */
@@ -609,679 +596,313 @@ export default function SettingsPage() {
         )}
 
         {activeTab === "GENERAL" && isOutletsLoading && (
-          <SkeletonTheme baseColor="#E2E8F0" highlightColor="#F8FAFC">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {[1, 2].map((idx) => (
-                <div key={idx} className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="space-y-2">
-                      <Skeleton width={260} height={20} borderRadius={6} />
-                      <Skeleton width={420} height={14} borderRadius={4} />
-                    </div>
-                    <Skeleton width={140} height={26} borderRadius={999} />
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                    <Skeleton height={150} borderRadius={16} />
-                    <Skeleton height={150} borderRadius={16} />
-                  </div>
-                </div>
-              ))}
-              {[3, 4].map((idx) => (
-                <div key={idx} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-                  <Skeleton width={200} height={20} borderRadius={6} />
-                  <Skeleton width={300} height={14} borderRadius={4} />
-                  <Skeleton height={180} borderRadius={12} />
-                </div>
-              ))}
-            </div>
-          </SkeletonTheme>
+          <div className="space-y-3">
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <SkeletonCard key={n} className="h-16" />
+            ))}
+          </div>
         )}
 
         {activeTab === "GENERAL" && !isOutletsLoading && (
-          /* General Store Preferences View */
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Weekly / monthly report emails (owners only) */}
-            {user?.role === "BUSINESS_OWNER" && <ReportEmailsCard />}
-            {/* Dining & Table Ordering Operational Mode Card */}
-            <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                    <QrCode className="h-5 w-5 text-[#D3232A]" />
-                    Dining & Table Ordering Mode (Waiter Service vs. Direct Order & Pay)
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Control whether customers can order and pay directly by scanning table QR codes, or if orders are handled exclusively by your waitstaff for{" "}
-                    <span className="font-bold text-slate-800">
-                      {activeBranch?.id === "all" ? "All Outlets" : (currentOutlet?.name || activeBranch?.name || "selected branch")}
-                    </span>.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] font-bold text-slate-500">Active Mode:</span>
-                  <span className={`px-2.5 py-1 rounded-full text-xs font-black uppercase border ${
-                    tableOrderModeInput === "ORDER_AND_PAY"
-                      ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                      : "bg-blue-50 text-blue-800 border-blue-200"
-                  }`}>
-                    {tableOrderModeInput === "ORDER_AND_PAY" ? "Direct Order & Pay (QR)" : "Waiter Service (Staff Handled)"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                {/* Mode 1: Waiter Service */}
-                <div
-                  onClick={() => handleSaveTableOrderMode("WAITER_SERVICE")}
-                  className={`p-5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between ${
-                    tableOrderModeInput === "WAITER_SERVICE"
-                      ? "border-[#1B2A4A] bg-[#1B2A4A]/5 shadow-sm ring-1 ring-[#1B2A4A]"
-                      : "border-slate-200 hover:border-slate-300 bg-white"
-                  }`}
+          <div className="space-y-3">
+            <p className="text-sm text-slate-600">
+              These settings are for <span className="font-bold text-slate-900">{scopeName}</span>. Open one to change it.
+            </p>
+            <div className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+              {user?.role === "BUSINESS_OWNER" && (
+                <SettingsSection
+                  {...section("reports")}
+                  icon={Mail}
+                  title="Report emails"
+                  help="Get your sales report by email every day, week or month."
                 >
-                  <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <div className={`p-2 rounded-xl ${tableOrderModeInput === "WAITER_SERVICE" ? "bg-[#1B2A4A] text-white" : "bg-slate-100 text-slate-700"}`}>
-                        <UtensilsCrossed className="w-5 h-5" />
-                      </div>
-                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
-                        Staff-Assisted
-                      </span>
-                    </div>
-                    <h4 className="font-extrabold text-sm text-[#1B2A4A]">Waiter Service (Traditional Dining)</h4>
-                    <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-                      Floor staff & waiters take orders at the table using POS or handheld tablets. When guests scan the table QR sticker, it displays a sleek <strong>View-Only digital menu</strong>. Self-checkout is disabled.
-                    </p>
-                  </div>
-                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-slate-400">Fine Dining & Full-Service Restaurants</span>
-                    {tableOrderModeInput === "WAITER_SERVICE" && <CheckCircle2 className="w-4 h-4 text-[#1B2A4A]" />}
-                  </div>
-                </div>
-
-                {/* Mode 2: Direct Order & Pay */}
-                <div
-                  onClick={() => handleSaveTableOrderMode("ORDER_AND_PAY")}
-                  className={`p-5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between ${
-                    tableOrderModeInput === "ORDER_AND_PAY"
-                      ? "border-emerald-600 bg-emerald-50/40 shadow-sm ring-1 ring-emerald-600"
-                      : "border-slate-200 hover:border-slate-300 bg-white"
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <div className={`p-2 rounded-xl ${tableOrderModeInput === "ORDER_AND_PAY" ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-700"}`}>
-                        <Smartphone className="w-5 h-5" />
-                      </div>
-                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                        Zero Waiter / Fast Casual
-                      </span>
-                    </div>
-                    <h4 className="font-extrabold text-sm text-slate-900">Direct Order & Pay (QR Self-Checkout)</h4>
-                    <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-                      Guests scan the table QR code, browse items, add to cart, and <strong>pay directly on their phone (UPI / Online)</strong> without waiting for a server. Orders route immediately to the kitchen KOT/KDS.
-                    </p>
-                  </div>
-                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-slate-400">Cafes, Breweries & Quick Service</span>
-                    {tableOrderModeInput === "ORDER_AND_PAY" && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
-                  </div>
-                </div>
-              </div>
-
-              {/* Sub-option: Allow Pay at Counter when in ORDER_AND_PAY mode */}
-              {tableOrderModeInput === "ORDER_AND_PAY" && (
-                <div className="mt-3 p-3.5 bg-emerald-50/60 border border-emerald-200/80 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <CreditCard className="w-4 h-4 text-emerald-700 shrink-0" />
-                    <div>
-                      <p className="text-xs font-bold text-emerald-900">Allow "Pay at Counter" option</p>
-                      <p className="text-[11px] text-emerald-700">
-                        Customers can place their QR order to the kitchen immediately and pay cash or card at the cashier counter later.
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleSaveTableOrderMode("ORDER_AND_PAY", !allowPayAtCounterInput)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer shrink-0 ${
-                      allowPayAtCounterInput
-                        ? "bg-emerald-600 text-white shadow-sm"
-                        : "bg-white text-slate-600 border border-slate-300"
-                    }`}
-                  >
-                    {allowPayAtCounterInput ? "Enabled (Cash/Counter Allowed)" : "Disabled (Online Pay Only)"}
-                  </button>
-                </div>
+                  <ReportEmailsCard />
+                </SettingsSection>
               )}
-            </div>
 
-            {/* Kitchen Operating Setup (KOT vs KDS) Card */}
-            <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                    <Printer className="h-5 w-5 text-[#1B2A4A]" />
-                    Kitchen Dispatch & Order Setup (KOT vs KDS)
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Select how line cooks and kitchen staff receive order tickets at{" "}
-                    <span className="font-bold text-slate-800">
-                      {activeBranch?.id === "all" ? "All Outlets" : (currentOutlet?.name || activeBranch?.name || "selected branch")}
-                    </span>. Changes take effect immediately.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] font-bold text-slate-500">Active Mode:</span>
-                  <span className={`px-2.5 py-1 rounded-full text-xs font-black uppercase border ${
-                    kitchenModeInput === "KOT"
-                      ? "bg-blue-50 text-blue-800 border-blue-200"
-                      : kitchenModeInput === "KDS"
-                      ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                      : "bg-rose-50 text-rose-800 border-rose-200"
-                  }`}>
-                    {kitchenModeInput === "KOT" ? "KOT Thermal Only" : kitchenModeInput === "KDS" ? "KDS Screen Only" : "Hybrid (KOT + KDS)"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
-                {/* KOT Mode */}
-                <div
-                  onClick={() => handleSaveKitchenMode("KOT")}
-                  className={`p-4.5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between ${
-                    kitchenModeInput === "KOT"
-                      ? "border-[#1B2A4A] bg-[#1B2A4A]/5 shadow-sm ring-1 ring-[#1B2A4A]"
-                      : "border-slate-200 hover:border-slate-300 bg-white"
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-2.5">
-                      <div className={`p-2 rounded-xl ${kitchenModeInput === "KOT" ? "bg-[#1B2A4A] text-white" : "bg-slate-100 text-slate-700"}`}>
-                        <Printer className="w-5 h-5" />
-                      </div>
-                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
-                        Paper Thermal
-                      </span>
-                    </div>
-                    <h4 className="font-extrabold text-sm text-[#1B2A4A]">KOT Thermal Print</h4>
-                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                      Orders trigger physical 80mm/58mm printed kitchen tickets. Cooks work off physical paper. Zero screen interaction needed in hot kitchens.
-                    </p>
-                  </div>
-                  <div className="mt-4 pt-2.5 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-slate-400">Standard Indian Kitchens</span>
-                    {kitchenModeInput === "KOT" && <CheckCircle2 className="w-4 h-4 text-[#1B2A4A]" />}
-                  </div>
-                </div>
-
-                {/* KDS Mode */}
-                <div
-                  onClick={() => handleSaveKitchenMode("KDS")}
-                  className={`p-4.5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between ${
-                    kitchenModeInput === "KDS"
-                      ? "border-emerald-600 bg-emerald-50/40 shadow-sm ring-1 ring-emerald-600"
-                      : "border-slate-200 hover:border-slate-300 bg-white"
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-2.5">
-                      <div className={`p-2 rounded-xl ${kitchenModeInput === "KDS" ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-700"}`}>
-                        <Monitor className="w-5 h-5" />
-                      </div>
-                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                        Digital Screen
-                      </span>
-                    </div>
-                    <h4 className="font-extrabold text-sm text-slate-900">KDS Digital Display</h4>
-                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                      Real-time interactive touchscreen Kanban board (Prep &rarr; Ready &rarr; Served) with 3-minute cancellation retention & countdown auto-dismiss.
-                    </p>
-                  </div>
-                  <div className="mt-4 pt-2.5 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-slate-400">Paperless Operations</span>
-                    {kitchenModeInput === "KDS" && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
-                  </div>
-                </div>
-
-                {/* HYBRID Mode */}
-                <div
-                  onClick={() => handleSaveKitchenMode("HYBRID")}
-                  className={`p-4.5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between ${
-                    kitchenModeInput === "HYBRID"
-                      ? "border-[#D3232A] bg-red-50/40 shadow-sm ring-1 ring-[#D3232A]"
-                      : "border-slate-200 hover:border-slate-300 bg-white"
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-2.5">
-                      <div className={`p-2 rounded-xl ${kitchenModeInput === "HYBRID" ? "bg-[#D3232A] text-white" : "bg-slate-100 text-slate-700"}`}>
-                        <Layers className="w-5 h-5" />
-                      </div>
-                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">
-                        Recommended
-                      </span>
-                    </div>
-                    <h4 className="font-extrabold text-sm text-slate-900">Hybrid (Both KOT + KDS)</h4>
-                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                      Instantly prints physical thermal slips for cooking station cooks while manager/expediter tracks ticket statuses on digital KDS screen.
-                    </p>
-                  </div>
-                  <div className="mt-4 pt-2.5 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-slate-400">Full Dual Dispatch</span>
-                    {kitchenModeInput === "HYBRID" && <CheckCircle2 className="w-4 h-4 text-[#D3232A]" />}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Tax & GST Configuration Card */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4 h-fit">
-              <div>
-                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <Percent className="h-5 w-5 text-[#D3232A]" />
-                  GST & Tax Rate Configuration
-                </h3>
-                <p className="text-xs text-slate-500 mt-1">
-                  Configure CGST & SGST percentages applied to POS orders, billing receipts, and QR ordering for{" "}
-                  <span className="font-bold text-slate-800">{activeBranch?.id === "all" ? "All Outlets (Business-wide)" : (currentOutlet?.name || activeBranch?.name || "selected branch")}</span>.
-                </p>
-              </div>
-
-              <form onSubmit={handleSaveTaxRates} className="space-y-4">
-                {/* GST Registration Type Selection */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    GST Registration Type <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    value={gstRegistrationType}
-                    onChange={(e) => setGstRegistrationType(e.target.value as any)}
-                    className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D3232A] bg-white cursor-pointer"
-                  >
-                    <option value="REGULAR">Regular (Standard GST — CGST + SGST charged on bills, prints "Tax Invoice")</option>
-                    <option value="COMPOSITION">Composition Scheme (No GST charged to customers, prints "Bill of Supply")</option>
-                    <option value="UNREGISTERED">Unregistered (Turnover below threshold — no GST collected on bills)</option>
-                  </select>
-                  {gstRegistrationType !== "REGULAR" && (
-                    <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200/80 rounded-xl p-2.5 mt-2 font-medium">
-                      Under {gstRegistrationType === "COMPOSITION" ? "Composition Scheme" : "Unregistered status"}, GST (CGST/SGST) is legally barred from being charged on customer bills. Receipts will automatically display as "Bill of Supply".
-                    </p>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className={gstRegistrationType !== "REGULAR" ? "opacity-50" : ""}>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      CGST (%) {gstRegistrationType === "REGULAR" && <span className="text-red-500">*</span>}
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        max="50"
-                        value={cgstInput}
-                        onChange={(e) => setCgstInput(e.target.value)}
-                        disabled={gstRegistrationType !== "REGULAR"}
-                        className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D3232A] disabled:bg-slate-100 disabled:cursor-not-allowed"
-                        placeholder="2.5"
-                        required={gstRegistrationType === "REGULAR"}
-                      />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
-                    </div>
-                  </div>
-
-                  <div className={gstRegistrationType !== "REGULAR" ? "opacity-50" : ""}>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      SGST (%) {gstRegistrationType === "REGULAR" && <span className="text-red-500">*</span>}
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        max="50"
-                        value={sgstInput}
-                        onChange={(e) => setSgstInput(e.target.value)}
-                        disabled={gstRegistrationType !== "REGULAR"}
-                        className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D3232A] disabled:bg-slate-100 disabled:cursor-not-allowed"
-                        placeholder="2.5"
-                        required={gstRegistrationType === "REGULAR"}
-                      />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Service Charge (%)
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        max="50"
-                        value={serviceTaxInput}
-                        onChange={(e) => setServiceTaxInput(e.target.value)}
-                        className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
-                        placeholder="0.0"
-                      />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">%</span>
-                    </div>
-                    <p className="text-[10px] text-slate-500 mt-1 font-medium">
-                      Dine-in only • customer may ask to remove • GST applies on it
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div>
-                    <span className="text-xs font-bold text-slate-700 block">Applied Rates Summary:</span>
-                    <span className="text-xs text-slate-500">
-                      {gstRegistrationType === "REGULAR"
-                        ? `GST: ${((parseFloat(cgstInput) || 0) + (parseFloat(sgstInput) || 0)).toFixed(2)}% (${cgstInput}% CGST + ${sgstInput}% SGST)`
-                        : `No GST charged to customers (${gstRegistrationType})`}
-                      {parseFloat(serviceTaxInput) > 0 ? ` • Service Charge: ${serviceTaxInput}%` : " • No Service Charge"}
-                    </span>
-                  </div>
-                  <span className="text-sm font-black text-[#D3232A]">
-                    {gstRegistrationType === "REGULAR"
-                      ? `${((parseFloat(cgstInput) || 0) + (parseFloat(sgstInput) || 0)).toFixed(2)}% GST`
-                      : "0% GST"}
-                  </span>
-                </div>
-
-                <div className="flex items-start gap-2 p-3 bg-blue-50/80 border border-blue-200 rounded-xl text-blue-900 text-xs leading-relaxed">
-                  <AlertCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                  <span>
-                    <strong>Statutory Note:</strong> GST is now applied on service charge as required by GST law (part of value of supply, CGST Act s.15) — please inform your accountant.
-                  </span>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isUpdatingTax}
-                  className="w-full flex items-center justify-center gap-2 bg-[#D3232A] hover:bg-[#b01e23] text-white font-bold py-2.5 px-4 rounded-xl shadow-sm transition-all cursor-pointer disabled:opacity-50 text-sm"
-                >
-                  <Percent className="h-4 w-4" />
-                  {isUpdatingTax ? "Saving Tax Rates..." : "Save Tax Rates"}
-                </button>
-              </form>
-
-              {/* ── AlaynAI Thermal Receipt & GST Details Card ── */}
-              <div className="pt-6 border-t border-slate-100 space-y-4">
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                    <Receipt className="h-5 w-5 text-emerald-600" />
-                    AlaynAI Receipt & GST Branding
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Configure GSTIN, outlet phone number, custom header tagline, footer message, and UPI payment QR ID printed on thermal bills.
-                  </p>
-                </div>
-
-                <form onSubmit={handleSaveReceiptDetails} className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                        GSTIN Number
-                      </label>
-                      <input
-                        type="text"
-                        value={gstinInput}
-                        onChange={(e) => setGstinInput(e.target.value)}
-                        className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
-                        placeholder="27AAZFN6174F1ZL"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                        Outlet Contact Phone
-                      </label>
-                      <input
-                        type="text"
-                        value={outletPhoneInput}
-                        onChange={(e) => setOutletPhoneInput(e.target.value)}
-                        className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
-                        placeholder="8104484386"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                        UPI VPA / QR ID
-                      </label>
-                      <input
-                        type="text"
-                        value={upiIdInput}
-                        onChange={(e) => setUpiIdInput(e.target.value)}
-                        className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
-                        placeholder="merchant@upi"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                        Receipt Header Tagline
-                      </label>
-                      <input
-                        type="text"
-                        value={taglineInput}
-                        onChange={(e) => setTaglineInput(e.target.value)}
-                        className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
-                        placeholder="Serving joy every day."
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Receipt Footer Note / Greeting
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={footerInput}
-                      onChange={(e) => setFooterInput(e.target.value)}
-                      className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
-                      placeholder="Thanks for stopping by! We hope to see you again soon!"
+              <SettingsSection
+                {...section("tables")}
+                icon={QrCode}
+                title="Table QR codes"
+                help="What guests can do when they scan the QR on their table."
+                value={savedTableMode === "ORDER_AND_PAY" ? "See menu and order" : "See menu only"}
+              >
+                <div className="space-y-4">
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <SettingsOption
+                      name="table-mode"
+                      title="See menu only"
+                      description="Guests read the menu on their phone. Your waiter takes the order."
+                      checked={tableOrderModeInput === "WAITER_SERVICE"}
+                      onSelect={() => setTableOrderModeInput("WAITER_SERVICE")}
+                    />
+                    <SettingsOption
+                      name="table-mode"
+                      title="See menu and order"
+                      description="Guests order from their phone and it goes straight to the kitchen. They ask for the bill on the phone too, and your cashier confirms the payment."
+                      checked={tableOrderModeInput === "ORDER_AND_PAY"}
+                      onSelect={() => setTableOrderModeInput("ORDER_AND_PAY")}
                     />
                   </div>
-
-                  <button
-                    type="submit"
-                    disabled={isUpdatingReceipt}
-                    className="w-full flex items-center justify-center gap-2 bg-[#D3232A] hover:bg-[#b01e23] text-white font-bold py-2.5 px-4 rounded-xl shadow-sm transition-all cursor-pointer disabled:opacity-50 text-sm"
-                  >
-                    <Receipt className="h-4 w-4" />
-                    {isUpdatingReceipt ? "Saving Receipt Details..." : "Save Thermal Receipt Details"}
+                  {tableOrderModeInput === "ORDER_AND_PAY" && (
+                    <label className="flex cursor-pointer items-start gap-3">
+                      <input
+                        type="checkbox"
+                        checked={allowPayAtCounterInput}
+                        onChange={(e) => setAllowPayAtCounterInput(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-[#1B2A4A]"
+                      />
+                      <span className="text-sm text-slate-600">
+                        <span className="block font-bold text-slate-900">Guests can also pay by cash or card at the counter</span>
+                        If this is off, guests can only choose UPI.
+                      </span>
+                    </label>
+                  )}
+                  <button type="button" onClick={handleSaveTableOrderMode} disabled={isUpdatingTableOrderMode || !tableModeChanged} className={SAVE_BUTTON}>
+                    {isUpdatingTableOrderMode ? "Saving..." : "Save"}
                   </button>
-                </form>
-              </div>
-            </div>
-
-            {/* General Policy Parameters */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6 h-fit">
-              <div>
-                <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <Store className="h-5 w-5 text-blue-600" />
-                  Branch Configuration & Policies
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">General store operating parameters and attendance rules.</p>
-              </div>
-
-              <div className="space-y-4 text-sm">
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                  <div>
-                    <div className="font-semibold text-slate-900">Current Branch Context</div>
-                    <div className="text-xs text-slate-500 mt-0.5">{activeBranch?.name || "All Branches Selected"}</div>
-                  </div>
-                  <span className="text-xs font-bold bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full border border-emerald-200">
-                    ACTIVE
-                  </span>
                 </div>
+              </SettingsSection>
 
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                  <div>
-                    <div className="font-semibold text-slate-900">Early Clock-in Window (Prior to Shift)</div>
-                    <div className="text-xs text-slate-500 mt-0.5">
-                      Maximum allowed early punch-in window before scheduled shift start time.
-                    </div>
+              <SettingsSection
+                {...section("kitchen")}
+                icon={ChefHat}
+                title="Kitchen orders"
+                help="How new orders reach your kitchen."
+                value={KITCHEN_MODES.find((m) => m.id === savedKitchenMode)?.title}
+              >
+                <div className="space-y-4">
+                  <div className="grid gap-3 md:grid-cols-3">
+                    {KITCHEN_MODES.map((mode) => (
+                      <SettingsOption
+                        key={mode.id}
+                        name="kitchen-mode"
+                        title={mode.title}
+                        description={mode.description}
+                        checked={kitchenModeInput === mode.id}
+                        onSelect={() => setKitchenModeInput(mode.id)}
+                      />
+                    ))}
                   </div>
-                  <select
-                    value={earlyBufferMins}
-                    disabled={!isManagerOrOwner || isUpdatingAttendanceRules}
-                    onChange={(e) =>
-                      handleSaveAttendanceRules({
-                        earlyBufferMinutes: Number(e.target.value),
-                        lateGraceMinutes: lateGraceMins,
-                      })
-                    }
-                    className="text-xs font-bold text-slate-800 bg-white border border-slate-300 px-3 py-1.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
-                  >
-                    <option value={15}>15 Mins Prior</option>
-                    <option value={20}>20 Mins Prior</option>
-                    <option value={25}>25 Mins Prior</option>
-                    <option value={30}>30 Mins Prior (Default)</option>
-                    <option value={45}>45 Mins Prior</option>
-                    <option value={60}>60 Mins Prior</option>
-                  </select>
+                  <button type="button" onClick={handleSaveKitchenMode} disabled={isUpdatingKitchenMode || kitchenModeInput === savedKitchenMode} className={SAVE_BUTTON}>
+                    {isUpdatingKitchenMode ? "Saving..." : "Save"}
+                  </button>
                 </div>
+              </SettingsSection>
 
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+              <SettingsSection
+                {...section("tax")}
+                icon={Percent}
+                title="GST and service charge"
+                help="What gets added to every bill."
+                value={taxSummary}
+              >
+                <form onSubmit={handleSaveTaxRates} className="max-w-2xl space-y-4">
                   <div>
-                    <div className="font-semibold text-slate-900">Late Arrival Grace Period</div>
-                    <div className="text-xs text-slate-500 mt-0.5">Automatic LATE status tag if employee punches in after grace period</div>
-                  </div>
-                  <select
-                    value={lateGraceMins}
-                    disabled={!isManagerOrOwner || isUpdatingAttendanceRules}
-                    onChange={(e) =>
-                      handleSaveAttendanceRules({
-                        earlyBufferMinutes: earlyBufferMins,
-                        lateGraceMinutes: Number(e.target.value),
-                      })
-                    }
-                    className="text-xs font-bold text-slate-800 bg-white border border-slate-300 px-3 py-1.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
-                  >
-                    <option value={5}>5 Mins Grace</option>
-                    <option value={10}>10 Mins Grace</option>
-                    <option value={15}>15 Mins Grace</option>
-                    <option value={20}>20 Mins Grace</option>
-                    <option value={30}>30 Mins Grace (Default)</option>
-                  </select>
-                </div>
-
-                {/* Geofence Configuration */}
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col gap-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="font-semibold text-slate-900 flex items-center gap-1.5">
-                        <MapPin className="h-4 w-4 text-[#D3232A]" />
-                        Geofenced Clock-In Area
-                      </div>
-                      <div className="text-xs text-slate-500 mt-0.5">Employees can only clock in if their device is within this radius of the outlet.</div>
-                    </div>
+                    <label htmlFor="gst-type" className={FIELD_LABEL}>Your GST registration</label>
                     <select
-                      value={geofenceRadius}
-                      onChange={(e) => setGeofenceRadius(Number(e.target.value))}
-                      className="text-xs font-bold text-slate-800 bg-white border border-slate-300 px-3 py-1.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
+                      id="gst-type"
+                      value={gstRegistrationType}
+                      onChange={(e) => setGstRegistrationType(e.target.value as typeof gstRegistrationType)}
+                      className={`${FIELD} cursor-pointer`}
                     >
-                      <option value={50}>50 Meters</option>
-                      <option value={100}>100 Meters (Standard)</option>
-                      <option value={200}>200 Meters</option>
-                      <option value={500}>500 Meters</option>
+                      <option value="REGULAR">Regular: GST is added to bills</option>
+                      <option value="COMPOSITION">Composition scheme: no GST on bills</option>
+                      <option value="UNREGISTERED">Not registered: no GST on bills</option>
                     </select>
-                  </div>
-                  {/* Manual Address Search */}
-                  <div className="bg-blue-50 text-blue-800 text-xs p-3 rounded-lg border border-blue-100 space-y-1">
-                    <p className="font-semibold">Choose <span className="underline decoration-blue-300 decoration-2 underline-offset-2">one</span> of these ways to set your location:</p>
-                    <ul className="list-disc pl-4 space-y-0.5 mt-1">
-                      <li><strong>Type an address</strong> to search for nearby places, <span className="font-bold text-blue-900 ml-1">OR</span></li>
-                      <li><strong>Paste a Google Maps link</strong> (e.g. maps.app.goo.gl/...) for exact pinpoint accuracy, <span className="font-bold text-blue-900 ml-1">OR</span></li>
-                      <li><strong>Click "Capture My Location"</strong> if you are physically present at the outlet.</li>
-                    </ul>
-                  </div>
-
-                  <div className="flex flex-col gap-2">
-                    <div className="flex gap-2">
-                      <div className="relative flex-1">
-                        <input
-                          type="text"
-                          placeholder="Search address remotely (e.g. Veena Beena, Bandra)"
-                          value={addressSearchQuery}
-                          onChange={(e) => setAddressSearchQuery(e.target.value)}
-                          className="w-full text-sm bg-white border border-slate-300 px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
-                        />
-                        {isSearchingAddress && (
-                          <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                            <div className="w-4 h-4 border-2 border-slate-300 border-t-[#D3232A] rounded-full animate-spin"></div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    {addressSearchResults.length > 0 && (
-                      <div className="bg-white border border-slate-200 rounded-lg shadow-sm max-h-48 overflow-y-auto">
-                        {addressSearchResults.map((result: any, idx: number) => (
-                          <div
-                            key={idx}
-                            onClick={() => {
-                              setLatitude(Number(result.lat));
-                              setLongitude(Number(result.lon));
-                              setLocationName(result.display_name);
-                              setAddressSearchResults([]);
-                              setAddressSearchQuery("");
-                              setFeedbackMsg("Address selected! Coordinates updated.");
-                            }}
-                            className="px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 border-b last:border-b-0 border-slate-100 cursor-pointer transition-colors"
-                          >
-                            <div className="font-semibold">{result.name || "Location"}</div>
-                            <div className="text-slate-500 truncate" title={result.display_name}>{result.display_name}</div>
-                          </div>
-                        ))}
-                      </div>
+                    {gstRegistrationType !== "REGULAR" && (
+                      <p className="mt-1.5 text-sm text-amber-800">
+                        By law you can&apos;t charge GST with this choice. Bills will say &quot;Bill of Supply&quot;.
+                      </p>
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between bg-white border border-slate-200 rounded-lg p-3">
-                    <div className="text-xs font-medium text-slate-700 font-mono overflow-hidden">
-                      {latitude && longitude ? (
-                        <div className="flex flex-col">
-                          <span>Lat: {latitude.toFixed(6)}, Lng: {longitude.toFixed(6)}</span>
-                          {locationName && <span className="text-slate-500 mt-1 truncate max-w-[300px]" title={locationName}>{locationName}</span>}
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    {gstRegistrationType === "REGULAR" && (
+                      <>
+                        <div>
+                          <label htmlFor="cgst" className={FIELD_LABEL}>CGST %</label>
+                          <input id="cgst" type="number" step="0.01" min="0" max="50" required value={cgstInput} onChange={(e) => setCgstInput(e.target.value)} className={FIELD} />
                         </div>
+                        <div>
+                          <label htmlFor="sgst" className={FIELD_LABEL}>SGST %</label>
+                          <input id="sgst" type="number" step="0.01" min="0" max="50" required value={sgstInput} onChange={(e) => setSgstInput(e.target.value)} className={FIELD} />
+                        </div>
+                      </>
+                    )}
+                    <div>
+                      <label htmlFor="service-charge" className={FIELD_LABEL}>Service charge %</label>
+                      <input id="service-charge" type="number" step="0.01" min="0" max="50" value={serviceTaxInput} onChange={(e) => setServiceTaxInput(e.target.value)} className={FIELD} />
+                    </div>
+                  </div>
+                  <p className="text-sm text-slate-600">
+                    Service charge is for dine-in only, and guests can ask you to remove it. Put 0 for none.
+                    {gstRegistrationType === "REGULAR" && " GST is charged on it too, as the law requires."}
+                  </p>
+                  <button type="submit" disabled={isUpdatingTax} className={SAVE_BUTTON}>
+                    {isUpdatingTax ? "Saving..." : "Save"}
+                  </button>
+                </form>
+              </SettingsSection>
+
+              <SettingsSection
+                {...section("bill")}
+                icon={Receipt}
+                title="Printed bill"
+                help="Your details and messages on the customer's bill."
+                value={gstinMissing ? "GSTIN not added" : undefined}
+                attention
+              >
+                <form onSubmit={handleSaveReceiptDetails} className="max-w-2xl space-y-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="gstin" className={FIELD_LABEL}>GSTIN</label>
+                      <input id="gstin" type="text" value={gstinInput} onChange={(e) => setGstinInput(e.target.value)} className={FIELD} placeholder="Your 15-character GST number" />
+                    </div>
+                    <div>
+                      <label htmlFor="outlet-phone" className={FIELD_LABEL}>Phone number</label>
+                      <input id="outlet-phone" type="tel" value={outletPhoneInput} onChange={(e) => setOutletPhoneInput(e.target.value)} className={FIELD} placeholder="Number guests can call" />
+                    </div>
+                    <div>
+                      <label htmlFor="upi-id" className={FIELD_LABEL}>UPI ID</label>
+                      <input id="upi-id" type="text" value={upiIdInput} onChange={(e) => setUpiIdInput(e.target.value)} className={FIELD} placeholder="name@bank" />
+                      <p className="mt-1 text-sm text-slate-500">UPI payments from the bill and table QR go here.</p>
+                    </div>
+                    <div>
+                      <label htmlFor="tagline" className={FIELD_LABEL}>Line under your name</label>
+                      <input id="tagline" type="text" value={taglineInput} onChange={(e) => setTaglineInput(e.target.value)} className={FIELD} placeholder="Serving joy every day." />
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="bill-footer" className={FIELD_LABEL}>Message at the bottom</label>
+                    <textarea id="bill-footer" rows={2} value={footerInput} onChange={(e) => setFooterInput(e.target.value)} className={FIELD} placeholder="Thanks for stopping by!" />
+                  </div>
+                  <button type="submit" disabled={isUpdatingReceipt} className={SAVE_BUTTON}>
+                    {isUpdatingReceipt ? "Saving..." : "Save"}
+                  </button>
+                </form>
+              </SettingsSection>
+
+              <SettingsSection
+                {...section("clockin")}
+                icon={Clock}
+                title="Staff clock-in"
+                help="When and where staff can mark their attendance."
+                value={hasSavedLocation ? `Within ${currentOutlet?.geofenceRadius || 100} m of the outlet` : "From anywhere"}
+              >
+                <div className="max-w-2xl space-y-6">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="early-clock-in" className={FIELD_LABEL}>Staff can clock in up to</label>
+                      <select
+                        id="early-clock-in"
+                        value={earlyBufferMins}
+                        disabled={!isManagerOrOwner || isUpdatingAttendanceRules}
+                        onChange={(e) => handleSaveAttendanceRules({ earlyBufferMinutes: Number(e.target.value), lateGraceMinutes: lateGraceMins })}
+                        className={`${FIELD} cursor-pointer`}
+                      >
+                        {[15, 20, 25, 30, 45, 60].map((m) => (
+                          <option key={m} value={m}>{m} minutes before their shift</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="late-grace" className={FIELD_LABEL}>Marked late after</label>
+                      <select
+                        id="late-grace"
+                        value={lateGraceMins}
+                        disabled={!isManagerOrOwner || isUpdatingAttendanceRules}
+                        onChange={(e) => handleSaveAttendanceRules({ earlyBufferMinutes: earlyBufferMins, lateGraceMinutes: Number(e.target.value) })}
+                        className={`${FIELD} cursor-pointer`}
+                      >
+                        {[5, 10, 15, 20, 30].map((m) => (
+                          <option key={m} value={m}>{m} minutes from shift start</option>
+                        ))}
+                      </select>
+                    </div>
+                    <p className="text-sm text-slate-500 sm:col-span-2">These two save as soon as you pick one.</p>
+                  </div>
+
+                  <div className="space-y-4 border-t border-slate-200 pt-5">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">Outlet location</h3>
+                      <p className="mt-0.5 text-sm text-slate-600">
+                        Once this is saved, staff can only clock in and out near this spot, with location turned on.
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-3 text-sm">
+                      {latitude !== null && longitude !== null ? (
+                        <>
+                          <p className="font-semibold text-slate-900">{locationName || "Location set"}</p>
+                          <a
+                            href={`https://www.google.com/maps?q=${latitude},${longitude}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-semibold text-blue-700 hover:underline"
+                          >
+                            Check on Google Maps
+                          </a>
+                        </>
                       ) : (
-                        <span className="text-slate-400">Location not captured</span>
+                        <p className="text-slate-600">No location yet, so staff can clock in from anywhere.</p>
                       )}
                     </div>
-                    <div className="flex gap-2 flex-shrink-0">
-                      <button
-                        onClick={handleGetLocation}
-                        className="px-3 py-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors"
-                      >
-                        Capture My Location
-                      </button>
-                      <button
-                        onClick={handleSaveLocation}
-                        disabled={isUpdatingLocation || !latitude}
-                        className="px-3 py-1.5 text-xs font-bold text-white bg-[#D3232A] hover:bg-[#b01e23] rounded-md transition-colors disabled:opacity-50"
-                      >
-                        {isUpdatingLocation ? "Saving..." : "Save Config"}
+                    <div>
+                      <label htmlFor="outlet-address" className={FIELD_LABEL}>Find your outlet</label>
+                      <div className="relative">
+                        <input
+                          id="outlet-address"
+                          type="text"
+                          placeholder="Type the address or paste a Google Maps link"
+                          value={addressSearchQuery}
+                          onChange={(e) => setAddressSearchQuery(e.target.value)}
+                          className={FIELD}
+                        />
+                        {isSearchingAddress && (
+                          <span className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-slate-300 border-t-[#D3232A]" />
+                        )}
+                      </div>
+                      {addressSearchResults.length > 0 && (
+                        <ul className="mt-2 max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white">
+                          {addressSearchResults.map((result, idx) => (
+                            <li key={idx} className="border-b border-slate-100 last:border-b-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setLatitude(Number(result.lat));
+                                  setLongitude(Number(result.lon));
+                                  setLocationName(result.display_name);
+                                  setAddressSearchResults([]);
+                                  setAddressSearchQuery("");
+                                }}
+                                className="w-full cursor-pointer px-3 py-2 text-left text-sm hover:bg-slate-50"
+                              >
+                                <span className="block font-semibold text-slate-900">{result.name || "Location"}</span>
+                                <span className="block truncate text-slate-500" title={result.display_name}>{result.display_name}</span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <button type="button" onClick={handleGetLocation} className="mt-2 inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline">
+                        <MapPin className="h-4 w-4" aria-hidden="true" />
+                        I&apos;m at the outlet now, use my location
                       </button>
                     </div>
+                    <div className="sm:w-1/2 sm:pr-2">
+                      <label htmlFor="clock-in-distance" className={FIELD_LABEL}>How close staff must be</label>
+                      <select id="clock-in-distance" value={geofenceRadius} onChange={(e) => setGeofenceRadius(Number(e.target.value))} className={`${FIELD} cursor-pointer`}>
+                        {[50, 100, 200, 500].map((m) => (
+                          <option key={m} value={m}>Within {m} metres</option>
+                        ))}
+                      </select>
+                    </div>
+                    <button type="button" onClick={handleSaveLocation} disabled={isUpdatingLocation || latitude === null} className={SAVE_BUTTON}>
+                      {isUpdatingLocation ? "Saving..." : "Save location"}
+                    </button>
                   </div>
                 </div>
-
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                  <div>
-                    <div className="font-semibold text-slate-900">Workforce Security & Role Access</div>
-                    <div className="text-xs text-slate-500 mt-0.5">Staff & Kitchen restricted to personal shift calendars & leaves</div>
-                  </div>
-                  <ShieldCheck className="h-5 w-5 text-emerald-600" />
-                </div>
-              </div>
+              </SettingsSection>
             </div>
           </div>
         )}
