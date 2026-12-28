@@ -3,7 +3,7 @@
 import { useTabsPill } from "@/lib/useTabsPill";
 import SkeletonCard from "@/components/ui/SkeletonCard";
 import { TModal } from "@/components/ui/TModal";
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { memo, useCallback, useState, useEffect, useMemo, useRef } from "react";
 import {
   useGetMenuItemsQuery,
   useGetCategoriesQuery,
@@ -37,7 +37,6 @@ import {
   Printer,
   User,
   Tag,
-  ChevronLeft,
   PanelRightClose,
   PanelRightOpen,
   StickyNote,
@@ -61,6 +60,7 @@ import { fetchTables, TableItem } from "@/lib/api";
 import { useGetEmployeesQuery } from "@/redux/slices/employeeApiSlice";
 import { useGetOutletsQuery } from "@/redux/slices/outletApiSlice";
 import { estimateBill, GstRegistrationType } from "@/lib/billing";
+import CategoryBar from "./CategoryBar";
 import OfflineBadge from "./OfflineBadge";
 import { showToast } from "@/lib/toast";
 import { useDialogKeyboard } from "@/lib/useDialogKeyboard";
@@ -139,6 +139,121 @@ function DietMark({ type, className = "" }: { type: DietaryType; className?: str
   );
 }
 
+type DishProps = {
+  item: MenuItem;
+  qty: number;
+  asRow: boolean;
+  onAdd: (item: MenuItem) => void;
+  onRemove: (item: MenuItem) => void;
+};
+
+/** One dish, as a photo card or a list row. Memoised: with a big menu, a tap must redraw only the dish that was tapped. */
+const Dish = memo(function Dish({ item, qty, asRow, onAdd, onRemove }: DishProps) {
+  const isSelected = qty > 0;
+  const hasModifiers = Boolean(item.modifierGroups?.length);
+
+  const control = isSelected ? (
+    <div className="h-full w-full flex items-center justify-between rounded-lg bg-[#D3232A] text-white">
+      <button
+        type="button"
+        onClick={() => onRemove(item)}
+        aria-label="Decrease quantity"
+        className="w-10 any-pointer-coarse:w-11 h-full flex items-center justify-center rounded-l-lg hover:bg-black/10 transition cursor-pointer"
+      >
+        <Minus className="w-3 h-3" />
+      </button>
+      <span className="text-xs font-semibold tabular-nums">{qty}</span>
+      <button
+        type="button"
+        onClick={() => onAdd(item)}
+        aria-label={hasModifiers ? "Add another variation" : "Increase quantity"}
+        title={hasModifiers ? "Add another variation" : "Increase quantity"}
+        className="w-10 any-pointer-coarse:w-11 h-full flex items-center justify-center rounded-r-lg hover:bg-black/10 transition cursor-pointer"
+      >
+        <Plus className="w-3 h-3" />
+      </button>
+    </div>
+  ) : (
+    <button
+      type="button"
+      onClick={() => onAdd(item)}
+      className={`h-full w-full rounded-lg border text-xs font-semibold flex items-center justify-center gap-1 active:scale-[0.97] transition cursor-pointer ${
+        hasModifiers
+          ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 hover:border-amber-400"
+          : "border-slate-200 bg-white text-slate-800 hover:border-[#D3232A] hover:text-[#D3232A]"
+      }`}
+    >
+      {hasModifiers ? <SlidersHorizontal className="w-3 h-3" /> : <Plus className="w-3.5 h-3.5" />}
+      {hasModifiers ? "Customise" : "Add"}
+    </button>
+  );
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onAdd(item)}
+      onKeyDown={(e) => {
+        // Keys pressed on the buttons inside belong to those buttons
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onAdd(item);
+        }
+      }}
+      className={`group relative bg-white rounded-xl border overflow-hidden flex select-none cursor-pointer transition-[border-color,box-shadow] duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B2A4A]/30 ${
+        asRow ? "items-center gap-2.5 py-1.5 pl-3 pr-1.5" : "flex-col"
+      } ${
+        isSelected
+          ? "border-[#D3232A]/50 shadow-[0_0_0_3px_rgba(211,35,42,0.08)]"
+          : "border-slate-200/80 hover:border-slate-300 hover:shadow-[0_6px_20px_-6px_rgba(15,23,42,0.12)]"
+      }`}
+    >
+      {asRow ? (
+        <>
+          <DietMark type={getDietaryType(item)} />
+          <h2 className="min-w-0 flex-1 text-[13px] font-semibold text-slate-900 leading-snug line-clamp-2">{item.name}</h2>
+          <span className="shrink-0 text-[13px] font-semibold text-slate-900 tabular-nums">{formatPrice(Number(item.price))}</span>
+          <div className="h-9 w-[104px] shrink-0 any-pointer-coarse:h-11 any-pointer-coarse:w-[116px]" onClick={(e) => e.stopPropagation()}>
+            {control}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="relative h-20 bg-slate-50 border-b border-slate-100 flex items-center justify-center overflow-hidden">
+            {item.imageUrl ? (
+              <img
+                loading="lazy" // before src, or the photo starts loading at once
+                src={getImageUrl(item.imageUrl)}
+                alt=""
+                className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
+                onError={(e) => {
+                  (e.currentTarget as HTMLElement).style.display = "none";
+                }}
+              />
+            ) : (
+              <Utensils className="w-5 h-5 text-slate-300" />
+            )}
+            <DietMark type={getDietaryType(item)} className="absolute top-2 left-2" />
+            {isSelected && (
+              <span className="absolute top-2 right-2 min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#D3232A] text-white text-xs font-semibold flex items-center justify-center tabular-nums shadow-sm">
+                {qty}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-col flex-1 p-2.5">
+            <h2 className="text-[13px] font-semibold text-slate-900 leading-snug line-clamp-2 min-h-[2.25rem]">{item.name}</h2>
+            <span className="mt-0.5 text-sm font-semibold text-slate-900 tabular-nums">{formatPrice(Number(item.price))}</span>
+            <div className="mt-2 h-9 any-pointer-coarse:h-11" onClick={(e) => e.stopPropagation()}>
+              {control}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+});
+
 function SummaryRow({ label, value, tone }: { label: string; value: string; tone?: "positive" }) {
   return (
     <div className={`flex justify-between ${tone === "positive" ? "text-emerald-700" : "text-slate-500"}`}>
@@ -150,6 +265,8 @@ function SummaryRow({ label, value, tone }: { label: string; value: string; tone
 
 // Comfortable for a finger on touch screens (44px), a little tighter with a mouse
 const iconButtonSize = "w-9 h-9 any-pointer-coarse:w-11 any-pointer-coarse:h-11";
+
+const DISH_BATCH = 24;
 
 const UNDO_TOAST_ID = "pos-order-cleared";
 
@@ -309,8 +426,6 @@ export default function PosTerminalComponent() {
   const [viewMode, setViewMode] = useState<"GRID" | "LIST">("GRID");
   const dietaryBarRef = useTabsPill(dietaryFilter);
   const viewBarRef = useTabsPill(viewMode);
-  const [currentPage, setCurrentPage] = useState<number>(1);
-  const pageSize = 24;
 
   // Cart & Order Configuration States
   const [discount, setDiscount] = useState<number>(0);
@@ -375,8 +490,9 @@ export default function PosTerminalComponent() {
   const [isMobileCartOpen, setIsMobileCartOpen] = useState<boolean>(false);
   const [isCartMinimized, setIsCartMinimized] = useState<boolean>(false);
 
-  // Restore cart panel preference after mount to avoid hydration mismatch
+  // Restore this device's layout choices after mount to avoid hydration mismatch
   useEffect(() => {
+    if (localStorage.getItem("alayn_pos_view") === "LIST") setViewMode("LIST");
     setIsCartMinimized(localStorage.getItem("alayn_pos_cart_minimized") === "true");
   }, []);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState<boolean>(false);
@@ -491,71 +607,21 @@ export default function PosTerminalComponent() {
     ];
   }, [categoriesDeduplicated, menuItems]);
 
-  const selectedCategoryNameKey = useMemo(() => {
-    if (selectedCategoryId === "ALL") return "";
-    const found = categoriesDeduplicated.find((c) => c.id === selectedCategoryId);
-    return found ? found.name.trim().toLowerCase() : "";
-  }, [selectedCategoryId, categoriesDeduplicated]);
+  // A search covers the whole menu, whatever category was open. A category this outlet doesn't have means all
+  const searchText = searchQuery.trim().toLowerCase();
+  const activeCategory = (!searchText && categoryTabs.find((c) => c.id === selectedCategoryId)) || categoryTabs[0];
 
-  // Cursor grab-to-scroll for the horizontal category strip
-  const categoryScrollRef = useRef<HTMLDivElement | null>(null);
-  const categoryDragRef = useRef({
-    isDown: false,
-    startX: 0,
-    scrollLeft: 0,
-    hasMoved: false,
-  });
-  const [isDraggingCategories, setIsDraggingCategories] = useState(false);
+  // The dishes shown changed: start again from the top
+  const menuListRef = useRef<HTMLDivElement>(null);
+  const menuListKey = `${activeCategory.id}|${searchText}|${dietaryFilter}`;
+  useEffect(() => {
+    menuListRef.current?.scrollTo({ top: 0 });
+  }, [menuListKey]);
 
-  const handleCategoryMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    const el = categoryScrollRef.current;
-    if (!el) return;
-    categoryDragRef.current = {
-      isDown: true,
-      startX: e.pageX - el.offsetLeft,
-      scrollLeft: el.scrollLeft,
-      hasMoved: false,
-    };
-  };
-
-  const handleCategoryMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const drag = categoryDragRef.current;
-    const el = categoryScrollRef.current;
-    if (!drag.isDown || !el) return;
-    const x = e.pageX - el.offsetLeft;
-    const walk = x - drag.startX;
-    if (!drag.hasMoved && Math.abs(walk) > 4) {
-      drag.hasMoved = true;
-      setIsDraggingCategories(true);
-    }
-    if (drag.hasMoved) {
-      e.preventDefault();
-      el.scrollLeft = drag.scrollLeft - walk;
-    }
-  };
-
-  const handleCategoryMouseUpOrLeave = () => {
-    if (!categoryDragRef.current.isDown) return;
-    categoryDragRef.current.isDown = false;
-    setIsDraggingCategories(false);
-  };
-
-  const handleCategoryClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (categoryDragRef.current.hasMoved) {
-      e.stopPropagation();
-      e.preventDefault();
-      categoryDragRef.current.hasMoved = false;
-    }
-  };
-
-  const handleCategoryWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    const el = categoryScrollRef.current;
-    if (!el) return;
-    if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) {
-      el.scrollLeft += e.deltaY;
-    }
-  };
+  // One scrolling list, drawn a batch at a time ahead of the scroll: drawing a big menu at once stalls slow tablets
+  const [drawn, setDrawn] = useState({ key: "", count: DISH_BATCH });
+  const drawnCount = drawn.key === menuListKey ? drawn.count : DISH_BATCH;
+  const listEndRef = useRef<HTMLDivElement>(null);
 
   // Dynamically detect available dietary types in current outlet menu
   const { hasVegItems, hasNonVegItems, hasVeganItems } = useMemo(() => {
@@ -575,15 +641,12 @@ export default function PosTerminalComponent() {
   const filteredItems = useMemo(() => {
     return menuItems.filter((item) => {
       const matchesCategory =
-        selectedCategoryId === "ALL" ||
-        item.categoryId === selectedCategoryId ||
-        (selectedCategoryNameKey !== "" &&
-          Boolean(item.category?.name) &&
-          item.category!.name.trim().toLowerCase() === selectedCategoryNameKey);
+        activeCategory.id === "ALL" ||
+        item.categoryId === activeCategory.id ||
+        item.category?.name?.trim().toLowerCase() === activeCategory.nameKey;
       const matchesSearch =
-        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (item.category?.name &&
-          item.category.name.toLowerCase().includes(searchQuery.toLowerCase()));
+        item.name.toLowerCase().includes(searchText) ||
+        item.category?.name?.toLowerCase().includes(searchText);
       const itemDietary = item.dietaryType || (item.isVeg !== false ? "VEG" : "NON_VEG");
       const matchesDietary =
         dietaryFilter === "ALL" ||
@@ -593,7 +656,7 @@ export default function PosTerminalComponent() {
 
       return matchesCategory && matchesSearch && matchesDietary && item.isAvailable;
     });
-  }, [menuItems, selectedCategoryId, selectedCategoryNameKey, searchQuery, dietaryFilter]);
+  }, [menuItems, activeCategory, searchText, dietaryFilter]);
 
   // Cart Operations — Blocked if 'All Outlets' is active
   const addToCart = (
@@ -1124,10 +1187,27 @@ export default function PosTerminalComponent() {
         ? "Assigned table required"
         : "Counter · Takeaway";
 
-  const pagedItems = filteredItems.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const hasMoreDishes = drawnCount < filteredItems.length;
+  useEffect(() => {
+    if (!hasMoreDishes || !listEndRef.current) return;
+    const observer = new IntersectionObserver(
+      ([end]) => end.isIntersecting && setDrawn({ key: menuListKey, count: drawnCount + DISH_BATCH }),
+      { root: menuListRef.current, rootMargin: "0px 0px 800px 0px" }
+    );
+    observer.observe(listEndRef.current);
+    return () => observer.disconnect();
+  }, [hasMoreDishes, menuListKey, drawnCount, viewMode]);
 
-  const getCartQty = (itemId: string) =>
-    cart.filter((ci) => ci.menuItem.id === itemId).reduce((sum, ci) => sum + ci.quantity, 0);
+  const cartQtyByItem = new Map<string, number>();
+  for (const ci of cart) cartQtyByItem.set(ci.menuItem.id, (cartQtyByItem.get(ci.menuItem.id) ?? 0) + ci.quantity);
+
+  // Same functions on every render, so a tap doesn't redraw the whole menu; they always call the latest handlers
+  const dishHandlers = useRef({ add: handleItemCardClick, remove: handleItemDecrement });
+  useEffect(() => {
+    dishHandlers.current = { add: handleItemCardClick, remove: handleItemDecrement };
+  });
+  const addDish = useCallback((item: MenuItem) => dishHandlers.current.add(item), []);
+  const removeDish = useCallback((item: MenuItem) => dishHandlers.current.remove(item), []);
 
   const toggleAutoPrintKOT = () => {
     const next = !autoPrintKOT;
@@ -1378,10 +1458,7 @@ export default function PosTerminalComponent() {
                   placeholder="Search dishes or categories"
                   value={searchQuery}
                   disabled={isAllOutletsSelected}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setCurrentPage(1);
-                  }}
+                  onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full h-9 any-pointer-coarse:h-10 pl-9 pr-8 bg-slate-50 border border-slate-200 rounded-xl text-[13px] text-slate-900 placeholder:text-slate-500 focus:outline-none focus:bg-white focus:border-slate-400 focus:ring-4 focus:ring-slate-100 transition disabled:opacity-50"
                 />
                 {searchQuery && (
@@ -1407,7 +1484,10 @@ export default function PosTerminalComponent() {
                   <button
                     key={key}
                     type="button"
-                    onClick={() => setViewMode(key)}
+                    onClick={() => {
+                      setViewMode(key);
+                      localStorage.setItem("alayn_pos_view", key);
+                    }}
                     title={label}
                     aria-label={label}
                     aria-pressed={viewMode === key}
@@ -1467,10 +1547,7 @@ export default function PosTerminalComponent() {
                         <button
                           key={opt.key}
                           type="button"
-                          onClick={() => {
-                            setDietaryFilter(opt.key);
-                            setCurrentPage(1);
-                          }}
+                          onClick={() => setDietaryFilter(opt.key)}
                           aria-pressed={dietaryFilter === opt.key}
                           className={`relative z-[1] h-8 px-3 rounded-[10px] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
                             dietaryFilter === opt.key
@@ -1513,49 +1590,19 @@ export default function PosTerminalComponent() {
             </div>
 
             {!isAllOutletsSelected && (
-              <div
-                ref={categoryScrollRef}
-                onMouseDown={handleCategoryMouseDown}
-                onMouseMove={handleCategoryMouseMove}
-                onMouseUp={handleCategoryMouseUpOrLeave}
-                onMouseLeave={handleCategoryMouseUpOrLeave}
-                onClickCapture={handleCategoryClickCapture}
-                onWheel={handleCategoryWheel}
-                className={`flex items-center gap-1.5 overflow-x-auto no-scrollbar scrollbar-none px-3 py-2 border-t border-slate-100 select-none ${
-                  isDraggingCategories ? "cursor-grabbing" : "cursor-grab"
-                }`}
-              >
-                {categoryTabs.map((cat) => {
-                  const isSelected = selectedCategoryId === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedCategoryId(cat.id);
-                        setCurrentPage(1);
-                      }}
-                      className={`h-9 any-pointer-coarse:h-11 px-3 rounded-lg text-[13px] whitespace-nowrap transition flex items-center gap-1.5 ${
-                        isDraggingCategories ? "cursor-grabbing" : "cursor-pointer"
-                      } ${
-                        isSelected
-                          ? "bg-[#1B2A4A] text-white font-semibold"
-                          : "text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900"
-                      }`}
-                    >
-                      {cat.name}
-                      <span className={`tabular-nums text-xs ${isSelected ? "text-white/75" : "text-slate-500"}`}>
-                        {cat.count}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              <CategoryBar
+                tabs={categoryTabs}
+                selectedId={activeCategory.id}
+                onSelect={(id) => {
+                  setSelectedCategoryId(id);
+                  setSearchQuery("");
+                }}
+              />
             )}
           </div>
 
           {/* Menu Items */}
-          <div className="flex-1 overflow-y-auto flex flex-col pb-24 md:pb-0 -mx-1 px-1">
+          <div ref={menuListRef} className="flex-1 overflow-y-auto flex flex-col pb-24 md:pb-0 -mx-1 px-1">
             {isAllOutletsSelected ? (
               <div className="my-auto mx-auto max-w-sm text-center flex flex-col items-center py-12">
                 <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -1594,245 +1641,29 @@ export default function PosTerminalComponent() {
                   Try a different search term, category or filter.
                 </p>
               </div>
-            ) : viewMode === "GRID" ? (
-              <motion.div
-                layout
-                initial="hidden"
-                animate="visible"
-                variants={{
-                  hidden: { opacity: 0 },
-                  visible: { opacity: 1, transition: { staggerChildren: 0.025 } },
-                }}
-                className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3 p-px"
-              >
-                <AnimatePresence mode="popLayout">
-                  {pagedItems.map((item) => {
-                    const cartQty = getCartQty(item.id);
-                    const isSelected = cartQty > 0;
-                    const hasModifiers = item.modifierGroups && item.modifierGroups.length > 0;
-
-                    return (
-                      <motion.div
-                        layout
-                        key={item.id}
-                        variants={{
-                          hidden: { opacity: 0, y: 8 },
-                          visible: {
-                            opacity: 1,
-                            y: 0,
-                            transition: { type: "spring", stiffness: 420, damping: 34 },
-                          },
-                          exit: { opacity: 0, scale: 0.96 },
-                        }}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => handleItemCardClick(item)}
-                        onKeyDown={(e) => {
-                          // Keys pressed on the buttons inside the card belong to those buttons
-                          if (e.target !== e.currentTarget) return;
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            handleItemCardClick(item);
-                          }
-                        }}
-                        className={`group relative bg-white rounded-xl border flex flex-col overflow-hidden select-none cursor-pointer transition-[border-color,box-shadow] duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B2A4A]/30 ${
-                          isSelected
-                            ? "border-[#D3232A]/50 shadow-[0_0_0_3px_rgba(211,35,42,0.08)]"
-                            : "border-slate-200/80 hover:border-slate-300 hover:shadow-[0_6px_20px_-6px_rgba(15,23,42,0.12)]"
-                        }`}
-                      >
-                        <div className="relative h-20 bg-slate-50 border-b border-slate-100 flex items-center justify-center overflow-hidden">
-                          {item.imageUrl ? (
-                            <img
-                              src={getImageUrl(item.imageUrl)}
-                              alt=""
-                              loading="lazy"
-                              className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
-                              onError={(e) => {
-                                (e.currentTarget as HTMLElement).style.display = "none";
-                              }}
-                            />
-                          ) : (
-                            <Utensils className="w-5 h-5 text-slate-300" />
-                          )}
-                          <DietMark type={getDietaryType(item)} className="absolute top-2 left-2" />
-                          {isSelected && (
-                            <motion.span
-                              key={cartQty}
-                              initial={{ scale: 0.7, opacity: 0 }}
-                              animate={{ scale: 1, opacity: 1 }}
-                              className="absolute top-2 right-2 min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#D3232A] text-white text-xs font-semibold flex items-center justify-center tabular-nums shadow-sm"
-                            >
-                              {cartQty}
-                            </motion.span>
-                          )}
-                        </div>
-
-                        <div className="flex flex-col flex-1 p-2.5">
-                          <h2 className="text-[13px] font-semibold text-slate-900 leading-snug line-clamp-2 min-h-[2.25rem]">
-                            {item.name}
-                          </h2>
-                          <span className="mt-0.5 text-sm font-semibold text-slate-900 tabular-nums">
-                            {formatPrice(Number(item.price))}
-                          </span>
-
-                          <div className="relative mt-2 h-9 any-pointer-coarse:h-11" onClick={(e) => e.stopPropagation()}>
-                            <AnimatePresence mode="wait" initial={false}>
-                              {cartQty === 0 ? (
-                                <motion.button
-                                  key="add"
-                                  type="button"
-                                  initial={{ opacity: 0, scale: 0.92 }}
-                                  animate={{ opacity: 1, scale: 1 }}
-                                  exit={{ opacity: 0, scale: 0.92 }}
-                                  transition={{ duration: 0.12 }}
-                                  onClick={() => handleItemCardClick(item)}
-                                  className={`absolute inset-0 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1 active:scale-[0.97] transition-colors cursor-pointer ${
-                                    hasModifiers
-                                      ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 hover:border-amber-400"
-                                      : "border-slate-200 bg-white text-slate-800 hover:border-[#D3232A] hover:text-[#D3232A]"
-                                  }`}
-                                >
-                                  {hasModifiers ? <SlidersHorizontal className="w-3 h-3" /> : <Plus className="w-3.5 h-3.5" />}
-                                  {hasModifiers ? "Customise" : "Add"}
-                                </motion.button>
-                              ) : (
-                                <motion.div
-                                  key="stepper"
-                                  initial={{ opacity: 0, scale: 0.92 }}
-                                  animate={{ opacity: 1, scale: 1 }}
-                                  exit={{ opacity: 0, scale: 0.92 }}
-                                  transition={{ duration: 0.12 }}
-                                  className="absolute inset-0 flex items-center justify-between rounded-lg bg-[#D3232A] text-white"
-                                >
-                                  <button
-                                    type="button"
-                                    onClick={() => handleItemDecrement(item)}
-                                    aria-label="Decrease quantity"
-                                    className="w-10 any-pointer-coarse:w-11 h-full flex items-center justify-center rounded-l-lg hover:bg-black/10 transition cursor-pointer"
-                                  >
-                                    <Minus className="w-3 h-3" />
-                                  </button>
-                                  <span className="text-xs font-semibold tabular-nums">{cartQty}</span>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleItemCardClick(item)}
-                                    aria-label={hasModifiers ? "Add another variation" : "Increase quantity"}
-                                    title={hasModifiers ? "Add another variation" : "Increase quantity"}
-                                    className="w-10 any-pointer-coarse:w-11 h-full flex items-center justify-center rounded-r-lg hover:bg-black/10 transition cursor-pointer"
-                                  >
-                                    <Plus className="w-3 h-3" />
-                                  </button>
-                                </motion.div>
-                              )}
-                            </AnimatePresence>
-                          </div>
-                        </div>
-                      </motion.div>
-                    );
-                  })}
-                </AnimatePresence>
-              </motion.div>
             ) : (
-              <div className="bg-white border border-slate-200/80 rounded-2xl divide-y divide-slate-100 overflow-hidden">
-                {pagedItems.map((item) => {
-                  const cartQty = getCartQty(item.id);
-                  const isSelected = cartQty > 0;
-                  const hasModifiers = item.modifierGroups && item.modifierGroups.length > 0;
-
-                  return (
-                    <div
-                      key={item.id}
-                      className={`flex items-center justify-between gap-3 px-4 py-3 transition ${
-                        isSelected ? "bg-rose-50/40" : "hover:bg-slate-50/70"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <DietMark type={getDietaryType(item)} />
-                        <div className="min-w-0">
-                          <p className="text-[13px] font-semibold text-slate-900 truncate">{item.name}</p>
-                          <p className="mt-0.5 text-xs text-slate-500 truncate">{item.category?.name || "General"}</p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-4 shrink-0">
-                        <span className="text-[13px] font-semibold text-slate-900 tabular-nums">
-                          {formatPrice(Number(item.price))}
-                        </span>
-                        {cartQty === 0 ? (
-                          <button
-                            type="button"
-                            onClick={() => handleItemCardClick(item)}
-                            className={`h-9 w-[104px] any-pointer-coarse:h-11 any-pointer-coarse:w-[116px] rounded-lg border text-xs font-semibold flex items-center justify-center gap-1 transition cursor-pointer ${
-                              hasModifiers
-                                ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 hover:border-amber-400"
-                                : "border-slate-200 bg-white text-slate-800 hover:border-[#D3232A] hover:text-[#D3232A]"
-                            }`}
-                          >
-                            {hasModifiers ? <SlidersHorizontal className="w-3 h-3" /> : <Plus className="w-3.5 h-3.5" />}
-                            {hasModifiers ? "Customise" : "Add"}
-                          </button>
-                        ) : (
-                          <div className="h-9 w-[104px] any-pointer-coarse:h-11 any-pointer-coarse:w-[116px] flex items-center justify-between rounded-lg bg-[#D3232A] text-white">
-                            <button
-                              type="button"
-                              onClick={() => handleItemDecrement(item)}
-                              aria-label="Decrease quantity"
-                              className="w-10 any-pointer-coarse:w-11 h-full flex items-center justify-center rounded-l-lg hover:bg-black/10 transition cursor-pointer"
-                            >
-                              <Minus className="w-3 h-3" />
-                            </button>
-                            <span className="text-xs font-semibold tabular-nums">{cartQty}</span>
-                            <button
-                              type="button"
-                              onClick={() => handleItemCardClick(item)}
-                              aria-label={hasModifiers ? "Add another variation" : "Increase quantity"}
-                              className="w-10 any-pointer-coarse:w-11 h-full flex items-center justify-center rounded-r-lg hover:bg-black/10 transition cursor-pointer"
-                            >
-                              <Plus className="w-3 h-3" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+              <div
+                className={
+                  viewMode === "GRID"
+                    ? "grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3 p-px"
+                    : "grid grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-1.5 p-px"
+                }
+              >
+                {filteredItems.slice(0, drawnCount).map((item) => (
+                  <Dish
+                    key={item.id}
+                    item={item}
+                    qty={cartQtyByItem.get(item.id) ?? 0}
+                    asRow={viewMode === "LIST"}
+                    onAdd={addDish}
+                    onRemove={removeDish}
+                  />
+                ))}
+                {hasMoreDishes && <div ref={listEndRef} className="col-span-full h-px" />}
               </div>
             )}
           </div>
 
-          {/* Pagination */}
-          {!isAllOutletsSelected && filteredItems.length > pageSize && (
-            <div className="shrink-0 flex items-center justify-between text-xs text-slate-500 px-1 mb-20 md:mb-0">
-              <span className="tabular-nums">
-                {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, filteredItems.length)} of{" "}
-                {filteredItems.length} items
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  disabled={currentPage === 1}
-                  onClick={() => setCurrentPage((p) => p - 1)}
-                  aria-label="Previous page"
-                  className="h-8 w-8 flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <span className="px-2 font-medium text-slate-700 tabular-nums">
-                  {currentPage} / {Math.ceil(filteredItems.length / pageSize)}
-                </span>
-                <button
-                  type="button"
-                  disabled={currentPage >= Math.ceil(filteredItems.length / pageSize)}
-                  onClick={() => setCurrentPage((p) => p + 1)}
-                  aria-label="Next page"
-                  className="h-8 w-8 flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          )}
         </section>
 
         {/* -- RIGHT: Order Ticket box (tablet & desktop), minimizable -- */}
