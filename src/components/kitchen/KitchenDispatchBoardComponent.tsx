@@ -1,72 +1,79 @@
 "use client";
 
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Bell, CheckCircle2, Clock, Flame, RefreshCw, Volume2, VolumeX, WifiOff, XCircle, type LucideIcon } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import SkeletonCard from "@/components/ui/SkeletonCard";
-import React, { useState, useEffect, useMemo, useRef } from "react";
-import {
-  useGetKitchenTicketsQuery,
-  useUpdateOrderStatusMutation,
-  Order,
-} from "@/redux/slices/orderApiSlice";
-import {
-  Clock,
-  CheckCircle2,
-  Flame,
-  ArrowRight,
-  RefreshCw,
-  Utensils,
-  FileText,
-  AlertTriangle,
-  XCircle,
-  Bell,
-  Layers,
-  Monitor,
-} from "lucide-react";
-import { CancelledOrdersTray, CancelledItemsTray, CANCEL_RETENTION_SECONDS } from "./CancellationAlerts";
+import { useGetKitchenTicketsQuery, useUpdateOrderStatusMutation } from "@/redux/slices/orderApiSlice";
 import { useBranch } from "@/lib/BranchContext";
 import { useSocket } from "@/lib/useSocket";
-import { playCancelChime, unlockCancelChimeOnFirstInteraction, CANCEL_CHIME_MS } from "@/lib/cancelChime";
-import { appOrderLabel, riderText } from "@/lib/appOrder";
-import { speakKitchenAlert, cancellationMessage, isNewCancellation } from "@/lib/kitchenVoice";
+import { getKitchenModeCapabilities } from "@/lib/kitchenMode";
+import { CANCEL_CHIME_MS, playCancelChime, playOrderBell, watchKitchenSound } from "@/lib/cancelChime";
+import { cancellationMessage, isNewCancellation, speakKitchenAlert } from "@/lib/kitchenVoice";
+import { CancelledItemsTray, CancelledOrdersTray, CANCEL_RETENTION_SECONDS } from "./CancellationAlerts";
+import TicketCard, { useNow, waitingSince, type StageStatus, type Ticket, type TicketItem } from "./TicketCard";
 
-// Minutes after which a waiting ticket turns amber, then red
-const TICKET_WARN_MINUTES = 10;
-const TICKET_LATE_MINUTES = 20;
+const STAGES: {
+  status: StageStatus;
+  title: string;
+  empty: string;
+  button: string;
+  buttonClass: string;
+  icon: LucideIcon;
+  iconClass: string;
+}[] = [
+  {
+    status: "SENT_TO_KITCHEN",
+    title: "New orders",
+    empty: "No new orders",
+    button: "Start prep",
+    buttonClass: "bg-[#1B2A4A] hover:bg-black text-white",
+    icon: Clock,
+    iconClass: "border-slate-200 bg-white text-slate-800",
+  },
+  {
+    status: "PREPARING",
+    title: "Preparing",
+    empty: "Nothing being prepared",
+    button: "Mark ready",
+    buttonClass: "bg-amber-400 hover:bg-amber-500 text-[#1B2A4A]",
+    icon: Flame,
+    iconClass: "border-amber-300 bg-amber-50 text-amber-800",
+  },
+  {
+    status: "READY",
+    title: "Ready",
+    empty: "Nothing waiting for pickup",
+    button: "Mark served",
+    buttonClass: "bg-emerald-700 hover:bg-emerald-800 text-white",
+    icon: CheckCircle2,
+    iconClass: "border-emerald-300 bg-emerald-50 text-emerald-800",
+  },
+];
 
-/** How long a ticket has been waiting: "04:32", or "1h 05m" past an hour, plus its urgency colour */
-function ticketAge(createdAt: string | undefined, now: number) {
-  const placedAt = createdAt ? new Date(createdAt).getTime() : NaN;
-  if (Number.isNaN(placedAt)) return null;
-  const totalSeconds = Math.max(0, Math.floor((now - placedAt) / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const label = minutes >= 60
-    ? `${Math.floor(minutes / 60)}h ${pad(minutes % 60)}m`
-    : `${pad(minutes)}:${pad(totalSeconds % 60)}`;
-  const tone = minutes >= TICKET_LATE_MINUTES
-    ? "bg-red-600 text-white border-red-700"
-    : minutes >= TICKET_WARN_MINUTES
-      ? "bg-amber-100 text-amber-800 border-amber-300"
-      : "bg-emerald-50 text-emerald-700 border-emerald-200";
-  return { label, minutes, tone };
-}
+// Live updates bring orders in at once. The board also checks by itself, in case one was missed.
+const CHECK_EVERY_MS = 60_000;
+const CHECK_EVERY_WHEN_OFFLINE_MS = 10_000;
+const NO_TICKETS: Ticket[] = [];
 
-/** A ticket's items split by KOT, each timed from when that KOT reached the kitchen */
-type KotGroup<T> = { kotNo: number; sentAt: string | undefined; items: T[] };
+/* ── Cancellations: whole orders, and dishes taken off an order that is still running ── */
 
-function groupByKot<T extends { kotNo?: number; createdAt?: string }>(items: T[]): KotGroup<T>[] {
-  const groups = new Map<number, KotGroup<T>>();
-  for (const item of items) {
-    const kotNo = item.kotNo || 1;
-    const group: KotGroup<T> = groups.get(kotNo) || { kotNo, sentAt: undefined, items: [] };
-    group.items.push(item);
-    if (item.createdAt && (!group.sentAt || new Date(item.createdAt) < new Date(group.sentAt))) {
-      group.sentAt = item.createdAt;
-    }
-    groups.set(kotNo, group);
-  }
-  return [...groups.values()].sort((a, b) => a.kotNo - b.kotNo);
-}
+const isRecent = (at: string, now: number) => now - new Date(at).getTime() < CANCEL_RETENTION_SECONDS * 1000;
+const cancelledOrders = (tickets: Ticket[]) =>
+  tickets.filter((t) => t.status === "CANCELLED").map((ticket) => ({ ticket, at: ticket.updatedAt || ticket.createdAt }));
+const cancelledDishes = (tickets: Ticket[]) =>
+  tickets
+    .filter((t) => t.status !== "CANCELLED")
+    .flatMap((ticket) =>
+      ticket.items.flatMap((item) => {
+        if (!item.cancelledAt || !item.cancelledQuantity) return [];
+        // Fully removed: only alert if it was still in the kitchen; partly removed: the rest is still cooking
+        const isFullyRemoved = item.status === "CANCELLED";
+        const stage = isFullyRemoved ? item.cancelledFromStatus : item.status;
+        if (!STAGES.some((s) => s.status === stage)) return [];
+        return [{ key: `${item.id}:${item.cancelledAt}`, at: item.cancelledAt, ticket, item, isFullyRemoved }];
+      })
+    );
 
 // Acknowledged cancel alerts, kept in localStorage: { [orderId or itemKey]: acknowledgedAt }.
 // Alerts only live 3 minutes, so entries older than an hour are dropped to keep this small.
@@ -75,515 +82,299 @@ const ACK_KEEP_MS = 60 * 60 * 1000;
 
 function readAcknowledged(): Record<string, number> {
   try {
-    const raw = typeof window !== "undefined" ? window.localStorage.getItem(ACK_STORAGE_KEY) : null;
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === "object" ? parsed : {};
+    const parsed = JSON.parse(window.localStorage.getItem(ACK_STORAGE_KEY) || "{}");
+    const cutoff = Date.now() - ACK_KEEP_MS;
+    return Object.fromEntries(Object.entries(parsed as Record<string, number>).filter(([, at]) => at > cutoff));
   } catch {
     return {};
   }
 }
 
-function loadAcknowledged(): Set<string> {
-  const cutoff = Date.now() - ACK_KEEP_MS;
-  return new Set(Object.entries(readAcknowledged()).filter(([, at]) => at > cutoff).map(([id]) => id));
+function CancelAlerts({ tickets }: { tickets: Ticket[] }) {
+  const now = useNow();
+  // Saved in the browser so they stay acknowledged after a refresh or a visit to another page
+  const [acknowledged, setAcknowledged] = useState(readAcknowledged);
+  const acknowledge = (id: string) => {
+    const next = { ...readAcknowledged(), [id]: Date.now() };
+    setAcknowledged((prev) => ({ ...prev, ...next }));
+    try {
+      window.localStorage.setItem(ACK_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Storage full or blocked (private mode): the alert is still cleared for this session
+    }
+  };
+
+  const remaining = (at: string) => Math.max(0, CANCEL_RETENTION_SECONDS - Math.floor((now - new Date(at).getTime()) / 1000));
+  const orders = cancelledOrders(tickets).filter(({ ticket, at }) => isRecent(at, now) && !acknowledged[ticket.id]);
+  const dishes = cancelledDishes(tickets).filter(({ key, at }) => isRecent(at, now) && !acknowledged[key]);
+
+  if (orders.length === 0 && dishes.length === 0) return null;
+  return (
+    // Side by side when there is room, so the orders below stay in view
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] gap-4">
+      {orders.length > 0 && (
+        <CancelledOrdersTray
+          onAcknowledge={acknowledge}
+          entries={orders.map(({ ticket, at }) => ({
+            ticket,
+            // Items removed before the order was cancelled were already alerted on their own
+            items: ticket.items.filter((item) => item.status !== "CANCELLED"),
+            remainingSeconds: remaining(at),
+          }))}
+        />
+      )}
+      {dishes.length > 0 && (
+        <CancelledItemsTray onAcknowledge={acknowledge} entries={dishes.map((d) => ({ ...d, remainingSeconds: remaining(d.at) }))} />
+      )}
+    </div>
+  );
 }
 
-function saveAcknowledged(id: string) {
-  try {
-    const cutoff = Date.now() - ACK_KEEP_MS;
-    const kept = Object.fromEntries(Object.entries(readAcknowledged()).filter(([, at]) => at > cutoff));
-    kept[id] = Date.now();
-    window.localStorage.setItem(ACK_STORAGE_KEY, JSON.stringify(kept));
-  } catch {
-    // Storage full or blocked (private mode): the alert is still cleared for this session
-  }
+/** Rings once for new dishes and speaks each new cancellation, by comparing each list with the one before it. */
+function useKitchenAlerts(tickets: Ticket[] | undefined) {
+  const waiting = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!tickets) {
+      waiting.current = null; // another outlet: its first list is not "new"
+      return;
+    }
+    const before = waiting.current;
+    waiting.current = new Set(tickets.flatMap((t) => t.items.filter((i) => i.status === "SENT_TO_KITCHEN" && t.status !== "CANCELLED").map((i) => i.id)));
+
+    const now = Date.now();
+    const cancellations = [
+      ...cancelledOrders(tickets).map(({ ticket, at }) => ({ at, orderId: ticket.id, order: ticket })),
+      ...cancelledDishes(tickets).map(({ ticket, item, at }) => ({ at, orderId: ticket.id, order: ticket, itemCancelled: true, cancelledItemId: item.id })),
+    ].filter((c) => isNewCancellation(c) && isRecent(c.at, now));
+    if (!before) return; // just opened: what is already on the screen stays silent
+
+    if (cancellations.length > 0) ringCancel(cancellations.map(cancellationMessage));
+    // Let a "stop preparing" message finish first
+    if ([...waiting.current].some((id) => !before.has(id))) setTimeout(playOrderBell, cancellations.length > 0 ? 6000 : 0);
+  }, [tickets]);
 }
+
+function ringCancel(messages: string[]) {
+  messages.forEach((message) => speakKitchenAlert(message, CANCEL_CHIME_MS));
+  // Synthesized soft falling chime; the MP3 is only a fallback when Web Audio is unavailable
+  if (!playCancelChime()) new Audio("/sounds/cancel-bell.mp3").play().catch(() => {});
+}
+
+/** Stops a tablet from going to sleep while this page is open. */
+function useKeepScreenOn() {
+  useEffect(() => {
+    let lock: WakeLockSentinel | undefined;
+    let closed = false;
+    const request = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        lock = await navigator.wakeLock?.request("screen");
+        if (closed) lock?.release();
+      } catch {
+        // Low battery or an older browser: the tablet's own sleep setting applies
+      }
+    };
+    request();
+    // The browser lets go whenever another tab or app is opened
+    document.addEventListener("visibilitychange", request);
+    return () => {
+      closed = true;
+      document.removeEventListener("visibilitychange", request);
+      lock?.release().catch(() => {});
+    };
+  }, []);
+}
+
+function SoundTests() {
+  const [open, setOpen] = useState(false);
+  const itemClass = "flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-100";
+  return (
+    <div
+      className="relative"
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}
+      onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+    >
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={headerButton}>
+        <Volume2 className="h-4 w-4" aria-hidden="true" />
+        Test sound
+      </button>
+      {open && (
+        <div className="absolute left-0 top-full z-30 mt-2 w-56 sm:left-auto sm:right-0 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+          <button type="button" onClick={playOrderBell} className={itemClass}>
+            <Bell className="h-4 w-4 text-amber-600" aria-hidden="true" /> New order bell
+          </button>
+          <button type="button" onClick={() => ringCancel(["Test alert. Order cancelled. Stop preparing."])} className={itemClass}>
+            <XCircle className="h-4 w-4 text-red-600" aria-hidden="true" /> Cancelled order alert
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const headerButton =
+  "flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50";
 
 export default function KitchenDispatchBoardComponent() {
   const { activeBranch } = useBranch();
   const currentOutletId = activeBranch?.id && activeBranch.id !== "all" ? activeBranch.id : null;
-  const kitchenMode = (activeBranch as any)?.kitchenMode || "HYBRID";
+  const { isKotOnly } = getKitchenModeCapabilities((activeBranch as { kitchenMode?: string } | null)?.kitchenMode);
 
-  const { data: tickets = [], isLoading, refetch, isFetching } = useGetKitchenTicketsQuery(undefined);
+  const [liveUpdatesOff, setLiveUpdatesOff] = useState(false);
+  const { data, error, refetch, isFetching, fulfilledTimeStamp } = useGetKitchenTicketsQuery(undefined, {
+    pollingInterval: liveUpdatesOff ? CHECK_EVERY_WHEN_OFFLINE_MS : CHECK_EVERY_MS,
+    refetchOnMountOrArgChange: true,
+  });
+  const loaded = data as unknown as Ticket[] | undefined;
+  const tickets = loaded ?? NO_TICKETS;
   const [updateStatus] = useUpdateOrderStatusMutation();
 
-
-
-  // Cancel alerts the cook acknowledged on this screen. Saved in the browser so they stay
-  // acknowledged after a refresh or after visiting another page and coming back.
-  const [dismissedCancelledIds, setDismissedCancelledIds] = useState<Set<string>>(() => loadAcknowledged());
-
-  // Real-time clock ticker for ticket timers and 3-minute cancellation countdowns
-  const [now, setNow] = useState<number>(Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  // Pre-load audio MP3s for zero-latency notification playback
-  const bellAudioRef = useRef<HTMLAudioElement | null>(null);
-  const cancelAudioRef = useRef<HTMLAudioElement | null>(null);
-
-  useEffect(() => {
-    try {
-      const orderAudio = new Audio("/sounds/order-bell.mp3");
-      orderAudio.preload = "auto";
-      bellAudioRef.current = orderAudio;
-
-      const cancelAudio = new Audio("/sounds/cancel-bell.mp3");
-      cancelAudio.preload = "auto";
-      cancelAudioRef.current = cancelAudio;
-    } catch {
-      // Audio fallback
-    }
-    return unlockCancelChimeOnFirstInteraction();
-  }, []);
-
-  // Kitchen acoustic notification handler
-  const playKitchenChime = (isCancel = false, announcement?: string) => {
-    try {
-      if (isCancel) {
-        // Spoken alert ("Table 4. Order cancelled. Stop preparing.") once the chime has rung
-        if (announcement) speakKitchenAlert(announcement, CANCEL_CHIME_MS);
-        // Synthesized soft falling chime; the MP3 is only a fallback when Web Audio is unavailable
-        if (playCancelChime()) return;
-        if (cancelAudioRef.current) {
-          cancelAudioRef.current.currentTime = 0;
-          cancelAudioRef.current.play().catch((err) => {
-            console.warn("Cancel audio autoplay blocked by browser policy:", err);
-          });
-        } else {
-          const audio = new Audio("/sounds/cancel-bell.mp3");
-          audio.play().catch(() => {});
-        }
-      } else {
-        // Play custom order bell MP3
-        if (bellAudioRef.current) {
-          bellAudioRef.current.currentTime = 0;
-          bellAudioRef.current.play().catch((err) => {
-            console.warn("Order audio autoplay blocked by browser policy:", err);
-          });
-        } else {
-          const audio = new Audio("/sounds/order-bell.mp3");
-          audio.play().catch(() => {});
-        }
-      }
-    } catch {
-      // Audio policy fallback
-    }
-  };
-
-  // Real-time WebSocket connection
   const { isConnected } = useSocket(currentOutletId, {
     // After a reconnect, reload tickets so orders placed while disconnected aren't missed
     onConnect: () => refetch(),
-    onKDSUpdate: (data: any) => {
-      refetch();
-      const orderStatus = data?.status || data?.order?.status;
-
-      // An item removed from a running order rings the cancel bell, not the new-order bell
-      if (orderStatus === "CANCELLED" || data?.itemCancelled) {
-        // Later updates to an already-cancelled order (refund, notes) must not announce it again
-        if (isNewCancellation(data)) playKitchenChime(true, cancellationMessage(data));
-      } else if (orderStatus === "SENT_TO_KITCHEN" || orderStatus === "RECEIVED") {
-        playKitchenChime(false);
-      }
-      // Status bumps (PREPARING, READY, SERVED) and payments update the board silently
-    },
+    onKDSUpdate: () => refetch(),
   });
+  useEffect(() => {
+    if (isConnected) return;
+    const timer = setTimeout(() => setLiveUpdatesOff(true), 5000); // a quick reconnect needs no warning
+    return () => {
+      clearTimeout(timer);
+      setLiveUpdatesOff(false);
+    };
+  }, [isConnected]);
 
-  const handleBumpStatus = async (orderId: string, currentStatus: Order["status"], isAppOrder = false) => {
-    let nextStatus: Order["status"] = "PREPARING";
-    if (currentStatus === "SENT_TO_KITCHEN" || (currentStatus as string) === "RECEIVED") nextStatus = "PREPARING";
-    else if (currentStatus === "PREPARING") nextStatus = "READY";
-    else if (currentStatus === "READY") nextStatus = isAppOrder ? "DISPATCHED" : "SERVED";
+  useKitchenAlerts(loaded);
+  useKeepScreenOn();
+  const [soundBlocked, setSoundBlocked] = useState(false);
+  useEffect(() => watchKitchenSound(setSoundBlocked), []);
 
-    try {
-      await updateStatus({ id: orderId, status: nextStatus }).unwrap();
-    } catch (err) {
-      console.error("Failed to update status:", err);
-    }
-  };
+  // Cards whose button was tapped, until the board shows the result
+  const [moving, setMoving] = useState<string[]>([]);
+  const moveTicket = useCallback(
+    async (ticket: Ticket, stage: StageStatus) => {
+      const key = `${ticket.id}:${stage}`;
+      setMoving((prev) => [...prev, key]);
+      try {
+        await updateStatus({
+          id: ticket.id,
+          status: stage === "SENT_TO_KITCHEN" ? "PREPARING" : stage === "PREPARING" ? "READY" : ticket.appOrder ? "DISPATCHED" : "SERVED",
+        }).unwrap();
+        await refetch();
+      } catch {
+        // The error message is already shown by rtkQueryToastMiddleware
+      } finally {
+        setMoving((prev) => prev.filter((k) => k !== key));
+      }
+    },
+    [updateStatus, refetch]
+  );
 
-  // Active cancelled orders within 3 minutes (180s)
-  const activeCancelledOrders = useMemo(() => {
-    const rawTickets = (tickets as any[]) || [];
-    return rawTickets.filter((t) => {
-      if (t.status !== "CANCELLED") return false;
-      if (dismissedCancelledIds.has(t.id)) return false;
+  // A ticket appears in every column that has some of its dishes; longest wait first
+  const columns = useMemo(
+    () =>
+      STAGES.map((stage) => ({
+        ...stage,
+        cards: tickets
+          .filter((t) => t.status !== "CANCELLED" && t.status !== "COMPLETED")
+          .map((ticket) => ({ ticket, items: ticket.items.filter((i: TicketItem) => i.status === stage.status) }))
+          .filter(({ items }) => items.length > 0)
+          .sort((a, b) => new Date(waitingSince(a.ticket, a.items)).getTime() - new Date(waitingSince(b.ticket, b.items)).getTime()),
+      })),
+    [tickets]
+  );
 
-      const cancelTime = new Date(t.updatedAt || t.createdAt).getTime();
-      const elapsedSeconds = Math.floor((now - cancelTime) / 1000);
-      return elapsedSeconds < 180; // 3 minutes retention window
-    });
-  }, [tickets, dismissedCancelledIds, now]);
-
-  const handleDismissCancelled = (id: string) => {
-    saveAcknowledged(id);
-    setDismissedCancelledIds((prev) => new Set([...Array.from(prev), id]));
-  };
-
-  // Items removed from a still-running order within 3 minutes (whole-order voids are shown above)
-  const activeCancelledItems = useMemo(() => {
-    const kitchenStages = ["SENT_TO_KITCHEN", "RECEIVED", "PREPARING", "READY"];
-    const rawTickets = (tickets as any[]) || [];
-    return rawTickets
-      .filter((t) => t.status !== "CANCELLED" && t.status !== "COMPLETED")
-      .flatMap((t) =>
-        (t.items || t.orderItems || [])
-          .filter((item: any) => {
-            if (!item.cancelledAt || !(item.cancelledQuantity > 0)) return false;
-            // Fully removed: only alert if it was still in the kitchen; partly removed: the rest is still cooking
-            const stage = item.status === "CANCELLED" ? item.cancelledFromStatus : item.status;
-            if (!kitchenStages.includes(stage)) return false;
-            return Math.floor((now - new Date(item.cancelledAt).getTime()) / 1000) < 180;
-          })
-          .map((item: any) => ({
-            key: `${item.id}:${item.cancelledAt}`,
-            ticket: t,
-            item,
-            isFullyRemoved: item.status === "CANCELLED",
-          }))
-      )
-      .filter((entry) => !dismissedCancelledIds.has(entry.key));
-  }, [tickets, dismissedCancelledIds, now]);
-
-  const columns: { title: string; status: Order["status"]; color: string; buttonColor: string; icon: any }[] = [
-    { title: "Sent to Kitchen", status: "SENT_TO_KITCHEN", color: "border-slate-200 text-slate-800 bg-white", buttonColor: "bg-[#1B2A4A] hover:bg-black text-white", icon: Clock },
-    { title: "In Preparation", status: "PREPARING", color: "border-amber-300 text-amber-800 bg-amber-50", buttonColor: "bg-amber-500 hover:bg-amber-600 text-white", icon: Flame },
-    { title: "Ready for Pickup", status: "READY", color: "border-emerald-300 text-emerald-800 bg-emerald-50", buttonColor: "bg-emerald-600 hover:bg-emerald-700 text-white", icon: CheckCircle2 },
-  ];
+  const lastChecked = fulfilledTimeStamp && new Date(fulfilledTimeStamp).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
   return (
-    <>
-      <div className="max-w-[1900px] mx-auto space-y-6 text-[#1B2A4A]">
-        {/* Top Header */}
-        <PageHeader
-          title="Kitchen Operations & KOT Board"
-          subtitle="Real-time kitchen order tickets. Cancelled orders stay visible for 3 minutes."
-          badge={
-              <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border flex items-center gap-1.5 ${
-                kitchenMode === "KOT"
-                  ? "bg-blue-50 text-blue-800 border-blue-200"
-                  : kitchenMode === "KDS"
-                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                  : "bg-purple-50 text-purple-800 border-purple-200"
-              }`}>
-                {kitchenMode === "KOT" ? (
-                  <>
-                    <FileText className="w-3 h-3" />
-                    KOT Thermal Mode
-                  </>
-                ) : kitchenMode === "KDS" ? (
-                  <>
-                    <Monitor className="w-3 h-3" />
-                    KDS Screen Mode
-                  </>
-                ) : (
-                  <>
-                    <Layers className="w-3 h-3" />
-                    Hybrid (KOT + KDS)
-                  </>
-                )}
-              </span>
-          }
-          actions={
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => playKitchenChime(false)}
-              className="p-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-              title="Test Order Bell Sound"
-            >
-              <Bell className="w-3.5 h-3.5 text-amber-500" />
-              <span className="hidden md:inline">Test Order</span>
+    <div className="mx-auto max-w-[1900px] space-y-4 text-[#1B2A4A]">
+      <PageHeader
+        title="Kitchen Dispatch"
+        className="py-3"
+        actions={
+          <>
+            <SoundTests />
+            <button type="button" onClick={() => refetch()} className={headerButton}>
+              <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} aria-hidden="true" />
+              Refresh
             </button>
-            <button
-              onClick={() => playKitchenChime(true, "Test alert. Order cancelled. Stop preparing.")}
-              className="p-2 border border-red-200 hover:bg-red-50 text-red-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-              title="Test Cancellation Sound"
-            >
-              <AlertTriangle className="w-3.5 h-3.5 text-red-500" />
-              <span className="hidden md:inline">Test Cancel</span>
-            </button>
-            <button
-              onClick={() => refetch()}
-              className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-[#1B2A4A] rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? "animate-spin text-[#D3232A]" : ""}`} />
-              {isFetching ? "Syncing..." : "Refresh Feed"}
-            </button>
-          </div>
-          }
-        />
+          </>
+        }
+      />
 
-        {/* Operational Notice if KOT Only Mode */}
-        {kitchenMode === "KOT" && (
-          <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 flex items-center justify-between text-blue-900 text-xs">
-            <div className="flex items-center gap-2.5">
-              <FileText className="w-5 h-5 text-blue-700 shrink-0" />
-              <div>
-                <span className="font-extrabold uppercase tracking-wide">Physical KOT Mode Active:</span>
-                <span className="ml-1 font-medium text-blue-800">
-                  Line cooks operate via physical thermal paper slips. Use this board for monitoring and reprinting tickets.
-                </span>
-              </div>
-            </div>
-            <span className="text-[10px] font-black uppercase bg-blue-200/70 text-blue-900 px-2 py-0.5 rounded-full">
-              Thermal Active
-            </span>
-          </div>
-        )}
-
-        {/* ── PRIORITY ALERTS: cancelled orders and items removed from running orders (kept 3 minutes) ── */}
-        {activeCancelledOrders.length > 0 && (
-          <CancelledOrdersTray
-            onAcknowledge={handleDismissCancelled}
-            entries={activeCancelledOrders.map((t) => ({
-              ticket: t,
-              // Items removed before the order was cancelled were already alerted on their own
-              items: (t.items || t.orderItems || []).filter((ci: any) => ci.status !== "CANCELLED"),
-              remainingSeconds: Math.max(
-                0,
-                CANCEL_RETENTION_SECONDS - Math.floor((now - new Date(t.updatedAt || t.createdAt).getTime()) / 1000)
-              ),
-            }))}
-          />
-        )}
-
-        {activeCancelledItems.length > 0 && (
-          <CancelledItemsTray
-            onAcknowledge={handleDismissCancelled}
-            entries={activeCancelledItems.map((entry) => ({
-              ...entry,
-              remainingSeconds: Math.max(
-                0,
-                CANCEL_RETENTION_SECONDS - Math.floor((now - new Date(entry.item.cancelledAt).getTime()) / 1000)
-              ),
-            }))}
-          />
-        )}
-
-        {/* ── KANBAN BOARD COLUMNS ── */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6">
-          {columns.map((col) => {
-            const colTickets = (tickets as any[])
-              .filter((t) => t.status !== "CANCELLED" && t.status !== "COMPLETED")
-              .map((t) => {
-                const items = t.orderItems || t.items || [];
-                const matchingItems = items.filter((item: any) => {
-                  if (!item.status) return true;
-                  if (col.status === "SENT_TO_KITCHEN") {
-                    return item.status === "SENT_TO_KITCHEN" || item.status === "RECEIVED";
-                  }
-                  return item.status === col.status;
-                });
-                const kots = groupByKot(matchingItems);
-                // The card is as urgent as its oldest KOT still in this column
-                const waitingSince = kots.reduce<string | undefined>(
-                  (oldest, k) => (k.sentAt && (!oldest || new Date(k.sentAt) < new Date(oldest)) ? k.sentAt : oldest),
-                  undefined
-                ) || t.createdAt;
-                return { ...t, activeItems: matchingItems, kots, waitingSince };
-              })
-              .filter((t) => t.activeItems.length > 0)
-              // Longest-waiting first, so the kitchen works in the order KOTs came in
-              .sort((a, b) => new Date(a.waitingSince).getTime() - new Date(b.waitingSince).getTime());
-
-            const IconComponent = col.icon;
-
-            return (
-              <div
-                key={col.status}
-                className="bg-slate-200/80 border-2 border-slate-300 rounded-xl p-3 flex flex-col min-h-[700px] shadow-[inset_0_2px_8px_rgba(0,0,0,0.04)]"
-              >
-                {/* Column Header */}
-                <div className="flex justify-between items-center pb-3 mb-3 border-b-2 border-black/10">
-                  <div className="flex items-center gap-2">
-                    <span className={`p-1.5 border rounded-lg shadow-xs ${col.color}`}>
-                      <IconComponent className="w-4 h-4" />
-                    </span>
-                    <h3 className="font-black text-[#1B2A4A] text-sm tracking-wider uppercase">{col.title}</h3>
-                  </div>
-                  <span className="text-xs px-2.5 py-0.5 bg-white text-[#1B2A4A] font-black rounded-full border border-slate-300 shadow-xs font-mono">
-                    {colTickets.length}
-                  </span>
-                </div>
-
-                {/* Tickets Column Body */}
-                <div className="flex-1 overflow-y-auto space-y-3.5 pr-1 scrollbar-none">
-                  {isLoading ? (
-                    [1, 2].map((n) => (
-                      <SkeletonCard key={n} className="h-48" />
-                    ))
-                  ) : colTickets.length === 0 ? (
-                    <div className="h-44 flex flex-col items-center justify-center text-slate-400 border-2 border-dashed border-slate-300 bg-white/50 rounded-xl">
-                      <Utensils className="w-8 h-8 mb-2 opacity-20" />
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono">Station Clear</p>
-                    </div>
-                  ) : (
-                    colTickets.map((ticket) => {
-                      const ticketOrderNo = ticket.orderNo || ticket.orderNumber || `#${ticket.id.slice(0, 6)}`;
-                      const ticketTableNo = ticket.tableNo || ticket.tableNumber || "COUNTER";
-                      const ticketSource = ticket.orderSource || ticket.source || "TABLE";
-                      const ticketItems = ticket.activeItems || [];
-                      const maxKotNo = Math.max(...ticketItems.map((i: any) => i.kotNo || 1), 1);
-                      const age = ticketAge(ticket.waitingSince, now);
-
-                      return (
-                        <div
-                          key={ticket.id}
-                          className="bg-white border border-slate-300 rounded-xl p-3.5 space-y-3 shadow-sm hover:shadow-md transition-all"
-                        >
-                          {/* Ticket Header */}
-                          <div className="flex justify-between items-start pb-2.5 border-b-2 border-dashed border-slate-200">
-                            <div className="flex flex-col pr-2">
-                              <span className="text-sm font-black text-[#1B2A4A] tracking-normal leading-tight break-all">
-                                {ticketOrderNo} {maxKotNo > 1 && <span className="text-rose-600 ml-1 inline-block font-black text-xs">(KOT #{maxKotNo})</span>}
-                              </span>
-                              <span className="text-xs text-slate-600 font-extrabold uppercase tracking-wide mt-1">
-                                {ticket.appOrder ? (
-                                  <span className="text-[#1B2A4A] font-black text-sm">{appOrderLabel(ticket.appOrder)}</span>
-                                ) : (
-                                  <>TBL: <span className="text-[#1B2A4A] font-black">{ticketTableNo}</span></>
-                                )}
-                              </span>
-                              {ticket.appOrder?.rider && (
-                                <span className="text-sm font-bold text-emerald-800 mt-1">{riderText(ticket.appOrder.rider)}</span>
-                              )}
-                            </div>
-                            <div className="flex flex-col items-end gap-1">
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-[9px] px-1.5 py-0.5 bg-slate-100 text-[#1B2A4A] font-black uppercase tracking-widest rounded-md border border-slate-300">
-                                  {ticketSource}
-                                </span>
-                              </div>
-                              {age && (
-                                <span
-                                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[11px] font-black font-mono tabular-nums ${age.tone}`}
-                                  title={ticket.kots.length > 1 ? `Oldest KOT waiting ${age.minutes} min` : `Waiting ${age.minutes} min since the KOT was sent`}
-                                >
-                                  <Clock className="w-3 h-3" />
-                                  {age.label}
-                                </span>
-                              )}
-                              <span className="text-[10px] text-slate-500 font-bold font-mono">
-                                {new Date(ticket.waitingSince).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Ticket Items List */}
-                          <div className="space-y-2 py-1">
-                            {ticket.kots.map((group: KotGroup<unknown>) => {
-                              const kotAge = ticket.kots.length > 1 ? ticketAge(group.sentAt, now) : null;
-                              return (
-                                <div key={group.kotNo} className="space-y-2">
-                                  {/* Several KOTs on one card: each shows how long it has waited */}
-                                  {kotAge && (
-                                    <div className="flex items-center justify-between pt-1 border-t border-slate-100 first:border-t-0 first:pt-0">
-                                      <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">KOT #{group.kotNo}</span>
-                                      <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-black font-mono tabular-nums ${kotAge.tone}`}>
-                                        <Clock className="w-2.5 h-2.5" />
-                                        {kotAge.label}
-                                      </span>
-                                    </div>
-                                  )}
-                                {group.items.map((item: any, idx: number) => {
-                                  const isVeg = item.menuItem?.dietaryType === "VEG" || item.menuItem?.isVeg === true;
-                                  const isNonVeg = item.menuItem?.dietaryType === "NON_VEG" || (item.menuItem?.isVeg === false);
-
-                                  const itemMods: any[] = (() => {
-                                    if (Array.isArray(item.modifiers) && item.modifiers.length > 0) return item.modifiers;
-                                    if (item.modifiersJson) {
-                                      try {
-                                        const parsed = typeof item.modifiersJson === "string" ? JSON.parse(item.modifiersJson) : item.modifiersJson;
-                                        if (Array.isArray(parsed)) return parsed;
-                                      } catch {
-                                        return [];
-                                      }
-                                    }
-                                    return [];
-                                  })();
-
-                                  return (
-                                    <div key={idx} className="flex flex-col gap-1">
-                                      <div className="flex items-start gap-2 text-[13px]">
-                                        <span className="font-black text-white bg-red-600 px-1.5 py-0.5 rounded-sm shrink-0 border border-red-700 shadow-xs leading-none flex items-center justify-center">
-                                          {item.quantity}
-                                        </span>
-                                        <div className="flex-1 leading-tight pt-0.5">
-                                          <div className="flex items-center gap-1.5">
-                                            {isVeg && <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Veg" />}
-                                            {isNonVeg && <span className="w-2 h-2 rounded-full bg-rose-600 shrink-0" title="Non-Veg" />}
-                                            <span className="font-bold text-[#1B2A4A]">
-                                              {item.menuItem?.name || item.menuItemName || "Item"}
-                                            </span>
-                                          </div>
-                                        </div>
-                                      </div>
-
-                                      {/* Modifiers / Add-ons badge pills */}
-                                      {itemMods.length > 0 && (
-                                        <div className="ml-7 flex flex-wrap gap-1.5 mt-0.5">
-                                          {itemMods.map((mod: any, mIdx: number) => {
-                                            const modName = mod.name || mod.title || "Extra";
-                                            return (
-                                              <span
-                                                key={mIdx}
-                                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-black text-[11px] shadow-2xs ${
-                                                  mod.isVariant
-                                                    ? "bg-indigo-100 text-indigo-950 border border-indigo-300"
-                                                    : "bg-amber-100 text-amber-950 border border-amber-300"
-                                                }`}
-                                              >
-                                                <span className={mod.isVariant ? "text-indigo-700 font-black" : "text-amber-700 font-black"}>
-                                                  {mod.isVariant ? "●" : "+"}
-                                                </span>
-                                                <span>{mod.isVariant ? `Size: ${modName}` : modName}</span>
-                                              </span>
-                                            );
-                                          })}
-                                        </div>
-                                      )}
-
-                                      {item.notes && (
-                                        <div className="ml-7 rounded-md border border-amber-300 bg-amber-100/60 px-2 py-1">
-                                          <span className="block text-[11px] font-bold text-amber-900">Prep Note</span>
-                                          <span className="text-sm font-semibold text-amber-950">{item.notes}</span>
-                                        </div>
-                                      )}
-                                    </div>
-                                  );
-                                })}
-                                </div>
-                              );
-                            })}
-                          </div>
-
-                          {/* Bottom Action Bump Button */}
-                          <div className="pt-2.5 border-t-2 border-dashed border-slate-200">
-                            <button
-                              onClick={() => handleBumpStatus(ticket.id, ticket.status, !!ticket.appOrder)}
-                              className={`w-full py-2.5 px-4 text-xs font-black flex items-center justify-center gap-2 rounded-xl transition shadow-sm hover:shadow-md cursor-pointer tracking-wider uppercase ${col.buttonColor}`}
-                            >
-                              {(col.status === "SENT_TO_KITCHEN" || (col.status as string) === "RECEIVED") && "START PREP"}
-                              {col.status === "PREPARING" && "MARK READY"}
-                              {col.status === "READY" && (ticket.appOrder ? "GIVEN TO RIDER" : "MARK SERVED")}
-                              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-            );
-          })}
+      {error ? (
+        <div role="alert" className="flex items-center gap-3 rounded-xl bg-red-700 px-4 py-3 text-base font-semibold text-white">
+          <WifiOff className="h-5 w-5 shrink-0" aria-hidden="true" />
+          Not connected. New orders may be missing.{lastChecked && ` Last updated at ${lastChecked}.`}
         </div>
+      ) : (
+        liveUpdatesOff && (
+          <div role="status" className="flex items-center gap-3 rounded-xl border border-amber-300 bg-amber-100 px-4 py-3 text-base font-semibold text-amber-950">
+            <WifiOff className="h-5 w-5 shrink-0" aria-hidden="true" />
+            Live updates are off. Checking for new orders every 10 seconds.
+          </div>
+        )
+      )}
 
+      {soundBlocked && (
+        <button
+          type="button"
+          onClick={playOrderBell}
+          className="flex w-full cursor-pointer items-center gap-3 rounded-xl bg-[#1B2A4A] px-4 py-3 text-left text-base font-semibold text-white hover:bg-black"
+        >
+          <VolumeX className="h-5 w-5 shrink-0" aria-hidden="true" />
+          Sound is off. Tap here to hear new orders.
+        </button>
+      )}
 
+      {isKotOnly && (
+        <p className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+          This outlet cooks from printed slips. You can still follow its orders here.
+        </p>
+      )}
+
+      <CancelAlerts tickets={tickets} />
+
+      <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-3">
+        {columns.map(({ icon: Icon, ...col }) => (
+          <section key={col.status} aria-label={col.title} className="flex min-w-0 flex-col rounded-xl border border-slate-300 bg-slate-200 px-3 pb-3 md:min-h-[60vh]">
+            {/* Stays in view, so the counts can be read however long the column is. The offsets undo <main>'s padding. */}
+            <div className="sticky -top-4 z-10 -mx-3 sm:-top-6 lg:-top-8 flex items-center justify-between rounded-t-xl border-b border-slate-300 bg-slate-200 px-3 py-2.5">
+              <div className="flex items-center gap-2">
+                <span className={`rounded-lg border p-1.5 ${col.iconClass}`}>
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <h2 className="text-lg font-bold text-[#1B2A4A]">{col.title}</h2>
+              </div>
+              <span className="min-w-8 rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-center text-base font-bold tabular-nums">{col.cards.length}</span>
+            </div>
+
+            <div className="flex-1 space-y-3 pt-3">
+              {!loaded && !error ? (
+                <>
+                  <SkeletonCard className="h-48" />
+                  <SkeletonCard className="h-48" />
+                </>
+              ) : col.cards.length === 0 ? (
+                <p className="py-10 text-center text-base text-slate-600">{loaded ? col.empty : "Orders couldn't be loaded"}</p>
+              ) : (
+                col.cards.map(({ ticket, items }) => (
+                  <TicketCard
+                    key={ticket.id}
+                    ticket={ticket}
+                    items={items}
+                    stage={col.status}
+                    buttonLabel={col.status === "READY" && ticket.appOrder ? "Given to rider" : col.button}
+                    buttonClass={col.buttonClass}
+                    busy={moving.includes(`${ticket.id}:${col.status}`)}
+                    showOutlet={!currentOutletId}
+                    onMove={moveTicket}
+                  />
+                ))
+              )}
+            </div>
+          </section>
+        ))}
       </div>
-    </>
+    </div>
   );
 }

@@ -26,11 +26,11 @@ function getInitialCollapsed(): boolean {
   }
 }
 
-// The POS starts with the slim sidebar on tablets, where the menu needs the width
+// The POS and the kitchen board start with the slim sidebar on tablets, where they need the width
 function startsCollapsed(pathname: string | null): boolean {
   return (
     getInitialCollapsed() ||
-    (pathname === "/pos" && typeof window !== "undefined" && window.innerWidth >= 1024 && window.innerWidth < 1280)
+    ((pathname === "/pos" || pathname === "/kitchen") && typeof window !== "undefined" && window.innerWidth >= 1024 && window.innerWidth < 1280)
   );
 }
 

@@ -64,7 +64,7 @@ function modifierNames(item: KitchenItem): string[] {
 }
 
 /** "#0003": the last 4 digits of the order number, the same digits the voice alert reads out. */
-function shortOrderNo(ticket: KitchenTicket): string {
+export function shortOrderNo(ticket: KitchenTicket): string {
   const full = String(ticket.orderNo || ticket.orderNumber || "");
   const digits = full.replace(/\D/g, "").slice(-4);
   return digits ? `#${digits}` : `#${ticket.id.slice(0, 6)}`;

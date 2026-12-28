@@ -1,5 +1,5 @@
-// Synthesized cancellation chime for the kitchen screen (Web Audio API, no audio file).
-// Sound: a soft bell playing three falling notes (A5 → F5 → D5, a minor feel that reads
+// Kitchen screen sounds (Web Audio API): the new-order bell, and a synthesized cancellation chime.
+// Cancel sound: a soft bell playing three falling notes (A5 → F5 → D5, a minor feel that reads
 // as "something was removed"), played twice so it catches attention without being harsh.
 
 // Overall loudness (0–1). Raise or lower this to match the order bell.
@@ -80,27 +80,61 @@ function strike(ac: AudioContext, freq: number, start: number, level: number) {
   }
 }
 
-// Browsers keep audio locked until the user interacts with the page.
-// Call once on mount: the first click/tap/key anywhere unlocks the chime for later socket alerts.
-export function unlockCancelChimeOnFirstInteraction(): () => void {
-  if (typeof window === "undefined") return () => {};
+let bell: Promise<AudioBuffer> | null = null;
+
+function loadBell(ac: AudioContext) {
+  bell ??= fetch("/sounds/order-bell.mp3")
+    .then((res) => res.arrayBuffer())
+    .then((data) => ac.decodeAudioData(data));
+  bell.catch(() => (bell = null)); // try again on the next order
+  return bell;
+}
+
+/** The new-order bell. */
+export async function playOrderBell() {
+  const ac = getContext();
+  try {
+    if (!ac) throw new Error("No Web Audio");
+    const source = ac.createBufferSource();
+    source.buffer = await loadBell(ac);
+    source.connect(ac.destination);
+    source.start();
+  } catch {
+    new Audio("/sounds/order-bell.mp3").play().catch(() => {});
+  }
+}
+
+/**
+ * Browsers keep sound locked until someone taps the page (and iPads lock it again after a call or sleep).
+ * Unlocks it on any tap or key, and reports whether it is locked right now.
+ */
+export function watchKitchenSound(onBlocked: (blocked: boolean) => void): () => void {
+  const ac = getContext();
+  if (!ac) return () => {};
+  loadBell(ac);
+  let speechReady = false;
+  const report = () => onBlocked(ac.state !== "running");
   const unlock = () => {
-    getContext()?.resume().catch(() => {});
+    if (ac.state !== "running") ac.resume().catch(() => {});
     // Safari only allows speech later if speech was first started inside a user tap: say nothing, silently
-    if (window.speechSynthesis) {
+    if (!speechReady && window.speechSynthesis) {
       const primer = new SpeechSynthesisUtterance(" ");
       primer.volume = 0;
       window.speechSynthesis.speak(primer);
     }
-    remove();
+    speechReady = true;
   };
-  const remove = () => {
+  ac.resume().catch(() => {}); // works right away when the page was opened with a tap inside Alayn
+  const firstCheck = setTimeout(report, 800);
+  ac.addEventListener("statechange", report);
+  window.addEventListener("pointerdown", unlock);
+  window.addEventListener("keydown", unlock);
+  return () => {
+    clearTimeout(firstCheck);
+    ac.removeEventListener("statechange", report);
     window.removeEventListener("pointerdown", unlock);
     window.removeEventListener("keydown", unlock);
   };
-  window.addEventListener("pointerdown", unlock);
-  window.addEventListener("keydown", unlock);
-  return remove;
 }
 
 let lastChimeAt = 0;
