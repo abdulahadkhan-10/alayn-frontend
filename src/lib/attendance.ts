@@ -73,8 +73,7 @@ export function attendanceTags(log: AttendanceLogFlags): { label: string; cls: s
   if (log.missedClockOut) tags.push({ label: "Missed clock-out", cls: "bg-rose-100 text-rose-800" });
   if (isLate) tags.push({ label: "Late", cls: "bg-amber-100 text-amber-800" });
   if (leftEarly) tags.push({ label: "Left early", cls: "bg-orange-100 text-orange-800" });
-  if (log.workedOnHoliday) tags.push({ label: "Worked on holiday", cls: "bg-purple-100 text-purple-800" });
-  if (log.workedOnClosedDay) tags.push({ label: "Closed day", cls: "bg-purple-100 text-purple-800" });
+  if (log.workedOnHoliday || log.workedOnClosedDay) tags.push({ label: "Worked on closed day", cls: "bg-purple-100 text-purple-800" });
   if (log.extraShift) tags.push({ label: "Extra shift", cls: "bg-indigo-100 text-indigo-800" });
   if (log.editedAt) tags.push({ label: "Edited", cls: "bg-gray-100 text-gray-700" });
   if (tags.length === 0) tags.push({ label: "Present", cls: "bg-emerald-100 text-emerald-800" });

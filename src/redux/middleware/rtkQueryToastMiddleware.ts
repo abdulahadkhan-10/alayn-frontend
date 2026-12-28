@@ -57,9 +57,9 @@ const mutationSuccessMessages: Record<string, { title: string; message?: string 
   rejectAppOrder: { title: "Order Rejected" },
   callSwiggySupport: { title: "Swiggy Support Contacted", message: "Keep your phone close, they may call you." },
 
-  // Holidays
-  createHoliday: { title: "Holiday Added", message: "Outlet holiday calendar updated." },
-  deleteHoliday: { title: "Holiday Removed", message: "Holiday removed from calendar." },
+  // Closed days
+  addClosedDays: { title: "Closed Days Saved", message: "The sales forecast will expect no sales then." },
+  removeClosedDays: { title: "Closed Days Removed", message: "The sales forecast will count on normal sales again." },
   updateOperatingDays: { title: "Operating Days Saved", message: "Branch opening schedule saved." },
 };
 

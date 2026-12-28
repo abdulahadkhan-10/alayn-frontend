@@ -21,9 +21,6 @@ import {
   useGetLeaveRequestsQuery,
 } from "@/redux/slices/employeeApiSlice";
 import {
-  useGetHolidaysQuery,
-} from "@/redux/slices/holidayApiSlice";
-import {
   useGetOutletRostersQuery,
   useSetWeeklyRosterMutation,
 } from "@/redux/slices/rosterApiSlice";
@@ -138,7 +135,6 @@ export default function ShiftSchedulerPage() {
   const { data: shiftApiData, isLoading: isShiftsLoading } = useGetShiftsQuery(outletId ? { outletId } : undefined);
   const { data: empApiData, isLoading: isEmpLoading } = useGetEmployeesQuery(outletId ? { outletId } : undefined);
   const { data: leaveApiData } = useGetLeaveRequestsQuery(undefined);
-  const { data: holidaysData } = useGetHolidaysQuery(undefined);
   const { data: outletRostersData } = useGetOutletRostersQuery(undefined);
 
   const user = useAppSelector((state: any) => state.auth?.user);
@@ -670,10 +666,10 @@ export default function ShiftSchedulerPage() {
           actions={isManagerOrOwner ? (
               <>
                 <a
-                  href="/settings"
+                  href="/settings#closed-days"
                   className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
                 >
-                  Outlet holidays
+                  Closed days
                 </a>
                 <button
                   onClick={() => {

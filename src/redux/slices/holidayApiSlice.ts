@@ -9,20 +9,22 @@ export const holidayApi = baseApi.injectEndpoints({
       }),
       providesTags: ["Holidays"],
     }),
-    createHoliday: builder.mutation({
-      query: (body: { name: string; startDate: string; endDate: string; type?: string; description?: string; applyToAllOutlets?: boolean }) => ({
+    addClosedDays: builder.mutation({
+      query: (body: { name: string; startDate: string; endDate: string }) => ({
         url: "/outlets/holidays",
         method: "POST",
         body,
       }),
-      invalidatesTags: ["Holidays"],
+      invalidatesTags: ["Holidays", "Dashboard"], // the forecast expects no sales on closed days
     }),
-    deleteHoliday: builder.mutation({
-      query: (id: string) => ({
-        url: `/outlets/holidays/${id}`,
-        method: "DELETE",
-      }),
-      invalidatesTags: ["Holidays"],
+    // One closure can span several days (one row each): removed together, with a single message
+    removeClosedDays: builder.mutation<null, string[]>({
+      queryFn: async (ids, _api, _extra, baseQuery) => {
+        const results = await Promise.all(ids.map((id) => baseQuery({ url: `/outlets/holidays/${id}`, method: "DELETE" })));
+        const failed = results.find((r) => r.error);
+        return failed?.error ? { error: failed.error } : { data: null };
+      },
+      invalidatesTags: ["Holidays", "Dashboard"],
     }),
     updateOperatingDays: builder.mutation({
       query: (body: { operatingDays: string[] }) => ({
@@ -37,7 +39,7 @@ export const holidayApi = baseApi.injectEndpoints({
 
 export const {
   useGetHolidaysQuery,
-  useCreateHolidayMutation,
-  useDeleteHolidayMutation,
+  useAddClosedDaysMutation,
+  useRemoveClosedDaysMutation,
   useUpdateOperatingDaysMutation,
 } = holidayApi;

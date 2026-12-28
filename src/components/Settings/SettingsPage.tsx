@@ -5,10 +5,7 @@ import React, { useState, useEffect } from "react";
 import PageHeader from "@/components/common/PageHeader";
 import { useBranch } from "@/lib/BranchContext";
 import { useAppSelector } from "@/redux/store/hooks";
-import {
-  useGetHolidaysQuery,
-  useCreateHolidayMutation,
-} from "@/redux/slices/holidayApiSlice";
+import { useGetHolidaysQuery } from "@/redux/slices/holidayApiSlice";
 import {
   useGetOutletsQuery,
   useUpdateTaxRatesMutation,
@@ -20,10 +17,7 @@ import {
   useUpdateAttendanceRulesMutation,
 } from "@/redux/slices/outletApiSlice";
 import {
-  Palmtree,
-  Calendar,
-  Plus,
-  Building2,
+  CalendarOff,
   ChefHat,
   Clock,
   Mail,
@@ -36,11 +30,10 @@ import {
 } from "lucide-react";
 import CouponsSettingsTab from "./CouponsSettingsTab";
 import ReportEmailsCard from "./ReportEmailsCard";
+import ClosedDaysCard, { closureDates, upcomingClosures } from "./ClosedDaysCard";
 import SettingsSection, { SettingsOption } from "./SettingsSection";
 import SkeletonCard from "@/components/ui/SkeletonCard";
 import { toast } from "react-toastify";
-import Skeleton, { SkeletonTheme } from "react-loading-skeleton";
-import "react-loading-skeleton/dist/skeleton.css";
 
 const KITCHEN_MODES = [
   { id: "KOT", title: "Printed slips", description: "Every order prints a paper slip (KOT) for the cooks." },
@@ -63,15 +56,20 @@ export default function SettingsPage() {
     user?.role === "MANAGER" ||
     user?.role === "SUPER_ADMIN";
 
-  const [activeTab, setActiveTab] = useState<"HOLIDAYS" | "GENERAL" | "COUPONS">("HOLIDAYS");
+  const [activeTab, setActiveTab] = useState<"GENERAL" | "COUPONS">("GENERAL");
   const tabsBarRef = useTabsPill(activeTab);
   const [openSection, setOpenSection] = useState<string | null>(null);
+  // The staff schedule links straight to this row
+  useEffect(() => {
+    if (window.location.hash === "#closed-days") setOpenSection("closed-days");
+  }, []);
   // Attendance rules are stored on the outlet in the backend so they apply to every employee's device
   const [earlyBufferMins, setEarlyBufferMins] = useState<number>(30);
   const [lateGraceMins, setLateGraceMins] = useState<number>(30);
   const [updateAttendanceRules, { isLoading: isUpdatingAttendanceRules }] = useUpdateAttendanceRulesMutation();
-  const { data: holidaysData, isLoading } = useGetHolidaysQuery(outletId ? { outletId } : undefined);
-  const [createHoliday, { isLoading: isCreatingHoliday }] = useCreateHolidayMutation();
+  // currentData: never show one outlet's closed days while another's are loading
+  const { currentData: closedDaysData, isError: closedDaysFailed } = useGetHolidaysQuery(outletId ? { outletId } : undefined);
+  const closures = closedDaysData && upcomingClosures(closedDaysData.data || []);
 
   const { data: outletsData = [], isLoading: isOutletsLoading } = useGetOutletsQuery();
   const currentOutlet = outletsData.find((o) => o.id === activeBranch?.id) || outletsData[0];
@@ -198,33 +196,6 @@ export default function SettingsPage() {
       setGeofenceRadius(Number(currentOutlet.geofenceRadius) || 100);
     }
   }, [currentOutlet]);
-
-  const holidays = holidaysData?.data || [];
-
-  // Holiday Form State
-  const [holidayForm, setHolidayForm] = useState({
-    name: "",
-    startDate: new Date().toISOString().split("T")[0],
-    endDate: new Date().toISOString().split("T")[0],
-    type: "FESTIVAL", // FESTIVAL | WEEKLY_CLOSED | MAINTENANCE
-    description: "",
-  });
-
-  const handleCreateHoliday = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await createHoliday(holidayForm).unwrap();
-      setHolidayForm({
-        name: "",
-        startDate: new Date().toISOString().split("T")[0],
-        endDate: new Date().toISOString().split("T")[0],
-        type: "FESTIVAL",
-        description: "",
-      });
-    } catch {
-      // The app-wide message already says what went wrong
-    }
-  };
 
   const handleSaveTaxRates = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -362,22 +333,10 @@ export default function SettingsPage() {
         {/* Header */}
         <PageHeader
           title="Settings"
-          subtitle="Holidays, billing, kitchen and staff rules for your outlet."
+          subtitle="Billing, kitchen and staff rules for your outlet."
           actions={
           <div ref={tabsBarRef} role="tablist" className="relative flex items-center gap-0.5 sm:gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
             <span className="t-tabs-pill shadow-sm" aria-hidden="true" />
-            <button
-              role="tab"
-              aria-selected={activeTab === "HOLIDAYS"}
-              onClick={() => setActiveTab("HOLIDAYS")}
-              className={`relative z-[1] inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${activeTab === "HOLIDAYS"
-                  ? "text-[#D3232A]"
-                  : "text-slate-600 hover:text-slate-900"
-                }`}
-            >
-              <Palmtree className="h-4 w-4" />
-              Holidays
-            </button>
             <button
               role="tab"
               aria-selected={activeTab === "GENERAL"}
@@ -405,195 +364,6 @@ export default function SettingsPage() {
           </div>
           }
         />
-
-        {activeTab === "HOLIDAYS" && (
-          /* Outlet Holidays & Store Closures View */
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Create Holiday Form Card */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm h-fit space-y-4">
-              <div>
-                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <Palmtree className="h-5 w-5 text-amber-600" />
-                  Add Store Holiday / Closure
-                </h3>
-                <p className="text-xs text-slate-500 mt-1">
-                  Configure festival closures, maintenance, or cafe off-days for {activeBranch?.name || "all branches"}.
-                </p>
-              </div>
-
-              <form onSubmit={handleCreateHoliday} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Holiday Title <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={holidayForm.name}
-                    onChange={(e) => setHolidayForm({ ...holidayForm, name: e.target.value })}
-                    placeholder="e.g. Diwali Festival / Store Maintenance"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Start Date <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="date"
-                      required
-                      value={holidayForm.startDate}
-                      onChange={(e) => setHolidayForm({ ...holidayForm, startDate: e.target.value })}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      End Date <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="date"
-                      required
-                      min={holidayForm.startDate}
-                      value={holidayForm.endDate}
-                      onChange={(e) => setHolidayForm({ ...holidayForm, endDate: e.target.value })}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Closure Category
-                  </label>
-                  <select
-                    value={holidayForm.type}
-                    onChange={(e) => setHolidayForm({ ...holidayForm, type: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#D3232A] bg-white"
-                  >
-                    <option value="FESTIVAL">Festival Holiday</option>
-                    <option value="WEEKLY_CLOSED">Weekly Closed Day</option>
-                    <option value="MAINTENANCE">Store Maintenance</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Notes / Description
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={holidayForm.description}
-                    onChange={(e) => setHolidayForm({ ...holidayForm, description: e.target.value })}
-                    placeholder="Optional details for staff..."
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isCreatingHoliday}
-                  className="w-full flex items-center justify-center gap-2 bg-[#D3232A] hover:bg-[#b01e23] text-white font-bold py-2.5 px-4 rounded-xl shadow-sm transition-all cursor-pointer disabled:opacity-50 text-sm"
-                >
-                  <Plus className="h-4 w-4" />
-                  {isCreatingHoliday ? "Saving..." : "Save Store Holiday"}
-                </button>
-              </form>
-            </div>
-
-            {/* Configured Holidays List */}
-            <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between">
-              <div>
-                <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/50 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                      <Calendar className="h-5 w-5 text-blue-600" />
-                      Configured Outlet Holidays
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Active holiday calendar for {activeBranch?.name || "All Branches"}
-                    </p>
-                  </div>
-                  <span className="text-xs font-semibold text-slate-600 bg-slate-200/60 px-3 py-1 rounded-full">
-                    {holidays.length} Total Holiday(s)
-                  </span>
-                </div>
-
-                <div className="divide-y divide-slate-200">
-                  {isLoading ? (
-                    <SkeletonTheme baseColor="#E2E8F0" highlightColor="#F8FAFC">
-                      {[1, 2, 3, 4].map((idx) => (
-                        <div key={idx} className="p-5 flex items-center justify-between">
-                          <div className="flex items-start gap-3.5 w-full">
-                            <Skeleton width={40} height={40} borderRadius={12} />
-                            <div className="space-y-2 flex-1">
-                              <div className="flex items-center gap-2">
-                                <Skeleton width={160} height={16} borderRadius={4} />
-                                <Skeleton width={65} height={18} borderRadius={6} />
-                              </div>
-                              <Skeleton width={220} height={12} borderRadius={4} />
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </SkeletonTheme>
-                  ) : holidays.length === 0 ? (
-                    <div className="p-8 text-center text-slate-500 space-y-2">
-                      <Palmtree className="h-10 w-10 text-amber-500 mx-auto opacity-40" />
-                      <p className="text-sm font-medium text-slate-900">No Store Holidays Configured Yet</p>
-                      <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                        Use the form on the left to add festival closures, public holidays, or weekly off days for your cafe branch.
-                      </p>
-                    </div>
-                  ) : (
-                    holidays.map((item: any) => (
-                      <div
-                        key={item.id}
-                        className="p-5 flex items-center justify-between hover:bg-slate-50/80 transition-colors"
-                      >
-                        <div className="flex items-start gap-3.5">
-                          <div className="p-2.5 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 mt-0.5">
-                            <Palmtree className="h-5 w-5" />
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <h4 className="text-sm font-bold text-slate-900">{item.name}</h4>
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md">
-                                {item.type || "FESTIVAL"}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-3 text-xs text-slate-500 mt-1">
-                              <span className="flex items-center gap-1 font-medium text-slate-700">
-                                <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                                {new Date(item.date).toLocaleDateString(undefined, {
-                                  weekday: "short",
-                                  day: "numeric",
-                                  month: "short",
-                                  year: "numeric",
-                                })}
-                              </span>
-                              {item.outlet?.name && (
-                                <span className="flex items-center gap-1 text-slate-500">
-                                  <Building2 className="h-3.5 w-3.5 text-slate-400" />
-                                  {item.outlet.name}
-                                </span>
-                              )}
-                            </div>
-                            {item.description && (
-                              <p className="text-xs text-slate-500 mt-1.5">{item.description}</p>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
 
         {activeTab === "GENERAL" && isOutletsLoading && (
           <div className="space-y-3">
@@ -902,6 +672,24 @@ export default function SettingsPage() {
                     </button>
                   </div>
                 </div>
+              </SettingsSection>
+
+              <SettingsSection
+                {...section("closed-days")}
+                icon={CalendarOff}
+                title="Closed days"
+                help="Days your outlet is fully shut, like repairs."
+                value={outletId && closures ? (closures[0] ? closureDates(closures[0]) : "None planned") : undefined}
+              >
+                <ClosedDaysCard
+                  closures={closures}
+                  loadFailed={closedDaysFailed}
+                  allOutlets={!outletId}
+                  canEdit={isManagerOrOwner}
+                  fieldClass={FIELD}
+                  labelClass={FIELD_LABEL}
+                  buttonClass={SAVE_BUTTON}
+                />
               </SettingsSection>
             </div>
           </div>
