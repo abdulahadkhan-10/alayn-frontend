@@ -32,6 +32,14 @@ export interface StockCountResult {
   items: { itemId: string; name: string; unit: string; expected: number; counted: number; difference: number }[];
 }
 
+export interface StockChange {
+  id: string;
+  change: number;
+  reason: string;
+  changedByName: string | null;
+  createdAt: string;
+}
+
 export const inventoryApiSlice = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getItems: builder.query<{ items: InventoryItemApi[]; total: number }, void>({
@@ -70,6 +78,11 @@ export const inventoryApiSlice = baseApi.injectEndpoints({
       transformResponse: (response: any) => response?.data ?? response,
       invalidatesTags: ["Inventory", "Dashboard"],
     }),
+    getItemHistory: builder.query<StockChange[], { itemId: string; outletId: string }>({
+      query: ({ itemId, outletId }) => ({ url: `/inventory/items/${itemId}/history`, headers: { "x-outlet-id": outletId } }),
+      providesTags: ["Inventory"],
+      transformResponse: (response: any) => response?.data ?? response,
+    }),
     getLowStockAlerts: builder.query<InventoryAlertsResult, void>({
       query: () => "/inventory/alerts",
       providesTags: ["Inventory"],
@@ -80,6 +93,7 @@ export const inventoryApiSlice = baseApi.injectEndpoints({
 
 export const {
   useGetItemsQuery,
+  useGetItemHistoryQuery,
   useCreateItemMutation,
   useAdjustStockMutation,
   useGetLowStockAlertsQuery,

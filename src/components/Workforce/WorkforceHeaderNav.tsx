@@ -19,15 +19,15 @@ export default function WorkforceHeaderNav() {
 
   const tabs = isManagerOrOwner
     ? [
-        { name: "Staff Directory", href: "/workforce", icon: Users },
-        { name: "Shift Scheduler", href: "/workforce/scheduler", icon: Calendar },
-        { name: "Leave Approvals", href: "/workforce/leaves", icon: CalendarOff },
-        { name: "Attendance Logs", href: "/workforce/attendance", icon: Clock },
+        { name: "Staff", href: "/workforce", icon: Users },
+        { name: "Schedule", href: "/workforce/scheduler", icon: Calendar },
+        { name: "Leave", href: "/workforce/leaves", icon: CalendarOff },
+        { name: "Attendance", href: "/workforce/attendance", icon: Clock },
       ]
     : [
-        { name: "My Shift Calendar", href: "/workforce", icon: Calendar },
-        { name: "My Leave Requests", href: "/workforce/leaves", icon: CalendarOff },
-        { name: "My Attendance Logs", href: "/workforce/attendance", icon: Clock },
+        { name: "My shifts", href: "/workforce", icon: Calendar },
+        { name: "My leave", href: "/workforce/leaves", icon: CalendarOff },
+        { name: "My attendance", href: "/workforce/attendance", icon: Clock },
       ];
 
   return (

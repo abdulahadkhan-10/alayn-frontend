@@ -395,7 +395,7 @@ export default function ForgotPasswordComponent() {
                   </label>
                   <div className="flex justify-between gap-2 sm:gap-2.5 max-w-sm mx-auto">
                     {otp.map((digit, idx) => (
-                      <input
+                      <input aria-label="Enter 6-Digit Code"
                         key={idx}
                         ref={(el) => {
                           otpInputRefs.current[idx] = el;

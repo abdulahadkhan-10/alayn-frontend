@@ -1,5 +1,7 @@
 "use client";
 
+import LoadError from "@/components/common/LoadError";
+import { apiErrorMessage } from "@/lib/apiError";
 import PageHeader from "@/components/common/PageHeader";
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -22,23 +24,6 @@ import {
   CheckCircle2,
   AlertCircle,
 } from "lucide-react";
-
-const DEMO_LOGS = [
-  {
-    id: "att-1",
-    employee: { name: "Rohan Sharma", role: "MANAGER" },
-    checkInTime: "2026-07-21T08:00:00Z",
-    checkOutTime: null,
-    status: "PRESENT",
-  },
-  {
-    id: "att-2",
-    employee: { name: "Priya Patel", role: "STAFF" },
-    checkInTime: "2026-07-21T08:15:00Z",
-    checkOutTime: "2026-07-21T16:00:00Z",
-    status: "PRESENT",
-  },
-];
 
 // Resolves the tablet's location for outlets with a geofence. If location is unavailable we still
 // submit and let the backend decide (it only requires location when the outlet has a geofence set).
@@ -70,18 +55,14 @@ export default function AttendanceTerminalPage() {
     }
   }, [user, canUseTerminal, router]);
 
-  const { data: logsApiData, isLoading: isLogsLoading } = useGetAttendanceLogsQuery(undefined);
-  const { data: empApiData } = useGetEmployeesQuery(undefined);
+  const { data: logsApiData, isLoading: isLogsLoading, isError: logsFailed, isFetching: isLogsFetching, refetch: refetchLogs } = useGetAttendanceLogsQuery(undefined);
+  const { data: empApiData, isError: staffFailed, isFetching: isStaffFetching, refetch: refetchStaff } = useGetEmployeesQuery(undefined);
 
   const [clockIn, { isLoading: isClockingIn }] = useClockInMutation();
   const [clockOut, { isLoading: isClockingOut }] = useClockOutMutation();
 
-  const logs = logsApiData?.data || (isLogsLoading ? [] : DEMO_LOGS);
-  const employees = empApiData?.data || [
-    { id: "demo-1", name: "Rohan Sharma" },
-    { id: "demo-2", name: "Priya Patel" },
-    { id: "demo-3", name: "Amit Kumar" },
-  ];
+  const logs = logsApiData?.data || [];
+  const employees = empApiData?.data || [];
 
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
   const [timeString, setTimeString] = useState("");
@@ -177,7 +158,7 @@ export default function AttendanceTerminalPage() {
     } catch (err: any) {
       setFeedback({
         type: "error",
-        msg: err?.data?.message || "Failed to check out (No open check-in record found)",
+        msg: apiErrorMessage(err, "Failed to check out (No open check-in record found)"),
       });
     }
   };
@@ -197,6 +178,14 @@ export default function AttendanceTerminalPage() {
 
         {/* Navigation Tabs */}
         <WorkforceHeaderNav />
+
+        {((staffFailed && !empApiData) || (logsFailed && !logsApiData)) && (
+          <LoadError
+            what="your staff and today's punches"
+            onRetry={() => { refetchStaff(); refetchLogs(); }}
+            busy={isStaffFetching || isLogsFetching}
+          />
+        )}
 
         {/* Live Clock Terminal Card */}
         <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 rounded-2xl p-8 text-white shadow-xl border border-slate-700/50 space-y-8">
@@ -239,7 +228,7 @@ export default function AttendanceTerminalPage() {
               <label className="block text-sm font-medium text-slate-300 mb-2">
                 Select Your Name / Employee Profile
               </label>
-              <select
+              <select aria-label="Select Your Name / Employee Profile"
                 value={selectedEmployeeId}
                 onChange={(e) => setSelectedEmployeeId(e.target.value)}
                 className="w-full px-4 py-3.5 bg-slate-800 border border-slate-600 rounded-xl text-white text-base focus:outline-none focus:ring-2 focus:ring-[#D3232A]"

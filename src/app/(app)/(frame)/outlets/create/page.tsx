@@ -313,9 +313,8 @@ export default function CreateOutletPage() {
             setCurrentStep(3); // Advance to Confirmation
           } catch (err) {
             console.error("Verification error:", err);
+            setPaymentError("We couldn't confirm your payment yet. If money left your account, don't pay again: wait a minute, then open Locations to see if the outlet is active.");
             await refreshBranches();
-            setActiveBranch(createdOutlet);
-            setCurrentStep(3);
           } finally {
             setIsProcessingPayment(false);
           }
@@ -669,7 +668,7 @@ export default function CreateOutletPage() {
                 ) : (
                   <div className="flex gap-2">
                     <div className="relative flex-1">
-                      <input
+                      <input aria-label="Enter coupon code"
                         type="text"
                         value={couponInput}
                         onChange={(e) => {
@@ -843,7 +842,7 @@ export default function CreateOutletPage() {
                   </div>
 
                   <div className="flex gap-2">
-                    <input
+                    <input aria-label="Enter coupon code"
                       type="text"
                       value={couponInput}
                       onChange={(e) => {

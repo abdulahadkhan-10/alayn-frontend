@@ -1,5 +1,6 @@
 "use client";
 
+import { showToast } from "@/lib/toast";
 import React, { useRef, useState, useEffect } from "react";
 import { Printer, X, CheckCircle, Utensils, Ban, AlertCircle, Loader2, Bluetooth } from "lucide-react";
 import { printThermalHtml } from "@/lib/printUtils";
@@ -97,7 +98,7 @@ export default function ThermalKOT({
       setBtName(res.name || "Bluetooth Printer");
       changePrintMode("bluetooth");
     } else if (res.error && res.error !== "Cancelled by user") {
-      alert(res.error);
+      showToast.error("Printer not connected", res.error);
     }
   };
 

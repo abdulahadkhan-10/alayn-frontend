@@ -1,5 +1,7 @@
 "use client";
 
+import LoadError from "@/components/common/LoadError";
+import { apiErrorMessage } from "@/lib/apiError";
 import { TModal } from "@/components/ui/TModal";
 import React, { useState } from "react";
 import PageHeader from "@/components/common/PageHeader";
@@ -9,7 +11,6 @@ import {
   useGetEmployeesQuery,
   useCreateEmployeeMutation,
   useUpdateEmployeeMutation,
-  useUploadDocumentMutation,
   useBulkUploadEmployeesMutation,
 } from "@/redux/slices/employeeApiSlice";
 import { useGetOutletsQuery } from "@/redux/slices/outletApiSlice";
@@ -58,56 +59,22 @@ const ASSIGNABLE_ROLES: Record<string, string[]> = {
   MANAGER: ["STAFF", "KITCHEN"],
 };
 
-const DEMO_EMPLOYEES = [
-  {
-    id: "demo-1",
-    name: "Rohan Sharma",
-    email: "rohan.sharma@alayn.com",
-    phone: "+91 98765 43210",
-    role: "MANAGER",
-    joiningDate: "2024-01-15",
-    status: "ACTIVE",
-    documents: [{ id: "d1", name: "Aadhar_Card.pdf" }],
-  },
-  {
-    id: "demo-2",
-    name: "Priya Patel",
-    email: "priya.patel@alayn.com",
-    phone: "+91 98123 45678",
-    role: "STAFF",
-    joiningDate: "2024-03-01",
-    status: "ACTIVE",
-    documents: [],
-  },
-  {
-    id: "demo-3",
-    name: "Amit Kumar",
-    email: "amit.kumar@alayn.com",
-    phone: "+91 98989 89898",
-    role: "KITCHEN",
-    joiningDate: "2023-11-20",
-    status: "INACTIVE",
-    documents: [],
-  },
-];
-
 import { useGetShiftsQuery } from "@/redux/slices/shiftApiSlice";
 import { useIsPro } from "@/lib/plan";
 
 export default function WorkforcePage() {
   const { activeBranch } = useBranch();
   const outletId = activeBranch?.id === "all" ? undefined : activeBranch?.id;
-  const { data: apiData, isLoading } = useGetEmployeesQuery(outletId ? { outletId } : undefined);
+  const { data: apiData, isLoading, isError, isFetching, refetch } = useGetEmployeesQuery(outletId ? { outletId } : undefined);
   const { data: outletsData } = useGetOutletsQuery();
   // Shifts are part of Alayn Pro; Basic outlets still manage their staff here
   const isPro = useIsPro();
   const { data: shiftsData } = useGetShiftsQuery(outletId ? { outletId } : undefined, { skip: !isPro });
   const [createEmployee, { isLoading: isCreating }] = useCreateEmployeeMutation();
   const [updateEmployee, { isLoading: isUpdating }] = useUpdateEmployeeMutation();
-  const [uploadDocument, { isLoading: isUploading }] = useUploadDocumentMutation();
   const [bulkUpload, { isLoading: isBulkUploading }] = useBulkUploadEmployeesMutation();
 
-  const employees = apiData?.data || (isLoading ? [] : DEMO_EMPLOYEES);
+  const employees = apiData?.data || [];
   const outlets: any[] = Array.isArray(outletsData)
     ? outletsData
     : (outletsData as any)?.data || [];
@@ -138,9 +105,7 @@ export default function WorkforcePage() {
 
   const [showBulkUploadModal, setShowBulkUploadModal] = useState(false);
   const [editEmployeeItem, setEditEmployeeItem] = useState<any>(null);
-  const [docUploadItem, setDocUploadItem] = useState<any>(null);
   const [selectedEmployeeDetail, setSelectedEmployeeDetail] = useState<any>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [bulkFile, setBulkFile] = useState<File | null>(null);
 
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
@@ -196,7 +161,7 @@ export default function WorkforcePage() {
         outletIds: [],
       });
     } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || "Failed to create employee");
+      setFeedbackMsg(apiErrorMessage(err, "Failed to create employee"));
     }
   };
 
@@ -223,28 +188,7 @@ export default function WorkforcePage() {
       setFeedbackMsg("Employee profile updated successfully!");
       setEditEmployeeItem(null);
     } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || "Failed to update employee");
-    }
-  };
-
-  const handleUploadDocSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!docUploadItem || !selectedFile) return;
-
-    try {
-      const fd = new FormData();
-      fd.append("file", selectedFile);
-
-      await uploadDocument({
-        employeeId: docUploadItem.id,
-        formData: fd,
-      }).unwrap();
-
-      setFeedbackMsg("Document uploaded successfully!");
-      setDocUploadItem(null);
-      setSelectedFile(null);
-    } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || "Failed to upload document");
+      setFeedbackMsg(apiErrorMessage(err, "Failed to update employee"));
     }
   };
 
@@ -254,12 +198,15 @@ export default function WorkforcePage() {
     try {
       const fd = new FormData();
       fd.append("file", bulkFile);
-      await bulkUpload(fd).unwrap();
-      setFeedbackMsg("Staff imported successfully!");
+      const res = await bulkUpload(fd).unwrap();
+      const { successCount = 0, skippedCount = 0, errors = [] } = res?.data ?? res ?? {};
+      const added = `${successCount} staff member${successCount === 1 ? "" : "s"} added`;
+      const problems = errors.map((e: any) => `Row ${e.row}: ${e.error || e.message || e.reason}`);
+      setFeedbackMsg(problems.length || skippedCount ? `${added}, ${skippedCount || problems.length} not added. ${problems.slice(0, 5).join(" · ")}` : `${added}.`);
       setShowBulkUploadModal(false);
       setBulkFile(null);
     } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || "Failed to import staff");
+      setFeedbackMsg(apiErrorMessage(err, "Failed to import staff"));
     }
   };
 
@@ -285,7 +232,7 @@ export default function WorkforcePage() {
         {/* Header Title */}
         <PageHeader
           title="Staff Directory"
-          subtitle="Manage team accounts, view staff profiles, roles, and compliance documents."
+          subtitle="Manage team accounts, staff profiles and roles."
           actions={isManagerOrOwner ? (
             <>
               <button
@@ -330,7 +277,7 @@ export default function WorkforcePage() {
         {feedbackMsg && (
           <div className="flex items-center justify-between bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 rounded-xl text-sm font-medium shadow-2xs">
             <span>{feedbackMsg}</span>
-            <button onClick={() => setFeedbackMsg(null)} className="cursor-pointer">
+            <button aria-label="Close" onClick={() => setFeedbackMsg(null)} className="cursor-pointer">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -339,10 +286,12 @@ export default function WorkforcePage() {
         {/* Role-based Content */}
         {isLoading ? (
           <WorkforceSkeleton />
+        ) : isError && !apiData ? (
+          <LoadError what="your staff" onRetry={refetch} busy={isFetching} />
         ) : isManagerOrOwner ? (
           <>
             {/* Metrics Row */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <div>
@@ -389,28 +338,13 @@ export default function WorkforcePage() {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                      Uploaded Docs
-                    </p>
-                    <p className="mt-1 text-2xl font-extrabold text-slate-900">
-                      {employees.reduce((acc: number, e: any) => acc + (e.documents?.length || 0), 0)}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-slate-100 p-3 text-slate-600">
-                    <FileText className="h-6 w-6" />
-                  </div>
-                </div>
-              </div>
             </div>
 
             {/* Filter Bar */}
             <div className="flex flex-col sm:flex-row gap-4 bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs">
               <div className="relative flex-1">
                 <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-                <input
+                <input aria-label="Search staff by name, email or phone"
                   type="text"
                   placeholder="Search staff by name, email or phone..."
                   value={searchTerm}
@@ -419,11 +353,11 @@ export default function WorkforcePage() {
                 />
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
                   <Filter className="h-3.5 w-3.5 text-slate-400" />
                   <span>Role:</span>
-                  <select
+                  <select aria-label="Role"
                     value={roleFilter}
                     onChange={(e) => setRoleFilter(e.target.value)}
                     className="border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
@@ -438,7 +372,7 @@ export default function WorkforcePage() {
 
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
                   <span>Status:</span>
-                  <select
+                  <select aria-label="Status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
                     className="border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
@@ -603,7 +537,7 @@ export default function WorkforcePage() {
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-3.5 bg-slate-50/80 border-t border-slate-200 text-xs text-slate-600">
                 <div className="flex items-center gap-2">
                   <span>Show</span>
-                  <select
+                  <select aria-label="Rows per page"
                     value={pageSize}
                     onChange={(e) => {
                       setPageSize(Number(e.target.value));
@@ -624,7 +558,7 @@ export default function WorkforcePage() {
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <button
+                  <button aria-label="Previous"
                     onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                     disabled={safeCurrentPage === 1}
                     className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white transition-colors cursor-pointer"
@@ -634,7 +568,7 @@ export default function WorkforcePage() {
                   <span className="px-2 font-medium">
                     Page {safeCurrentPage} of {totalPages}
                   </span>
-                  <button
+                  <button aria-label="Next"
                     onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                     disabled={safeCurrentPage >= totalPages}
                     className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white transition-colors cursor-pointer"
@@ -653,7 +587,7 @@ export default function WorkforcePage() {
             <div className="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden border border-slate-200 flex flex-col">
               <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50 shrink-0">
                 <h3 className="text-lg font-bold text-slate-900">Bulk CSV Import</h3>
-                <button onClick={() => setShowBulkUploadModal(false)} className="cursor-pointer">
+                <button aria-label="Close" onClick={() => setShowBulkUploadModal(false)} className="cursor-pointer">
                   <X className="h-5 w-5 text-slate-400 hover:text-slate-600" />
                 </button>
               </div>
@@ -737,7 +671,7 @@ export default function WorkforcePage() {
             <div className="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden border border-slate-200 flex flex-col max-h-[90vh]">
               <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50 shrink-0">
                 <h3 className="text-lg font-bold text-slate-900">Add New Employee</h3>
-                <button onClick={() => setShowCreateModal(false)} className="cursor-pointer">
+                <button aria-label="Close" onClick={() => setShowCreateModal(false)} className="cursor-pointer">
                   <X className="h-5 w-5 text-slate-400 hover:text-slate-600" />
                 </button>
               </div>
@@ -747,7 +681,7 @@ export default function WorkforcePage() {
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Full Name <span className="text-red-500">*</span>
                   </label>
-                  <input
+                  <input aria-label="Full Name"
                     type="text"
                     required
                     placeholder="e.g. Rahul Verma"
@@ -763,7 +697,7 @@ export default function WorkforcePage() {
                   </label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                    <input
+                    <input aria-label="Email Address (Login Username)"
                       type="email"
                       required
                       placeholder="e.g. rahul.verma@alayn.com"
@@ -780,7 +714,7 @@ export default function WorkforcePage() {
                   </label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                    <input
+                    <input aria-label="Initial Login Password"
                       type={showPassword ? "text" : "password"}
                       required
                       placeholder="••••••••"
@@ -808,7 +742,7 @@ export default function WorkforcePage() {
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Phone Number <span className="text-red-[#D3232A]">*</span>
                   </label>
-                  <input
+                  <input aria-label="Phone Number"
                     type="text"
                     required
                     placeholder="+91 98765 43210"
@@ -822,7 +756,7 @@ export default function WorkforcePage() {
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Operational Designation / Job Title
                   </label>
-                  <input
+                  <input aria-label="Operational Designation / Job Title"
                     type="text"
                     placeholder="e.g. Senior Waiter, Head Chef, Barista, Order Captain, Junior Manager..."
                     value={formData.designation}
@@ -836,7 +770,7 @@ export default function WorkforcePage() {
                     <label className="block text-sm font-medium text-slate-700 mb-1">
                       App Access Level (RBAC) <span className="text-red-500">*</span>
                     </label>
-                    <select
+                    <select aria-label="App Access Level (RBAC)"
                       value={formData.role}
                       onChange={(e) => {
                         const newRole = e.target.value;
@@ -859,7 +793,7 @@ export default function WorkforcePage() {
                     <label className="block text-sm font-medium text-slate-700 mb-1">
                       Status
                     </label>
-                    <select
+                    <select aria-label="Status"
                       value={formData.status}
                       onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                       className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
@@ -920,7 +854,7 @@ export default function WorkforcePage() {
                       })}
                     </div>
                   ) : (
-                    <select
+                    <select aria-label="Outlet"
                       value={formData.outletIds[0] || ""}
                       onChange={(e) => setFormData({ ...formData, outletIds: [e.target.value] })}
                       className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
@@ -938,7 +872,7 @@ export default function WorkforcePage() {
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Joining Date
                   </label>
-                  <input
+                  <input aria-label="Joining Date"
                     type="date"
                     required
                     value={formData.joiningDate}
@@ -976,7 +910,7 @@ export default function WorkforcePage() {
             <div className="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden border border-slate-200 flex flex-col max-h-[90vh]">
               <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50 shrink-0">
                 <h3 className="text-lg font-bold text-slate-900">Edit Employee Profile</h3>
-                <button onClick={() => setEditEmployeeItem(null)} className="cursor-pointer">
+                <button aria-label="Close" onClick={() => setEditEmployeeItem(null)} className="cursor-pointer">
                   <X className="h-5 w-5 text-slate-400 hover:text-slate-600" />
                 </button>
               </div>
@@ -986,7 +920,7 @@ export default function WorkforcePage() {
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Full Name <span className="text-red-500">*</span>
                   </label>
-                  <input
+                  <input aria-label="Full Name"
                     type="text"
                     required
                     value={formData.name}
@@ -1001,7 +935,7 @@ export default function WorkforcePage() {
                   </label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                    <input
+                    <input aria-label="Email Address (Login Username)"
                       type="email"
                       required
                       value={formData.email}
@@ -1017,7 +951,7 @@ export default function WorkforcePage() {
                   </label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                    <input
+                    <input aria-label="New Password (Optional)"
                       type={showEditPassword ? "text" : "password"}
                       value={formData.password}
                       onChange={(e) => setFormData({ ...formData, password: e.target.value })}
@@ -1044,7 +978,7 @@ export default function WorkforcePage() {
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Phone Number <span className="text-red-[#D3232A]">*</span>
                   </label>
-                  <input
+                  <input aria-label="Phone Number"
                     type="text"
                     required
                     value={formData.phone}
@@ -1057,7 +991,7 @@ export default function WorkforcePage() {
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Operational Designation / Job Title
                   </label>
-                  <input
+                  <input aria-label="Operational Designation / Job Title"
                     type="text"
                     placeholder="e.g. Senior Waiter, Head Chef, Barista, Order Captain, Junior Manager..."
                     value={formData.designation}
@@ -1078,7 +1012,7 @@ export default function WorkforcePage() {
                     <label className="block text-sm font-medium text-slate-700 mb-1">
                       App Access Level (RBAC) <span className="text-red-500">*</span>
                     </label>
-                    <select
+                    <select aria-label="App Access Level (RBAC)"
                       value={formData.role}
                       onChange={(e) => {
                         const newRole = e.target.value;
@@ -1101,7 +1035,7 @@ export default function WorkforcePage() {
                     <label className="block text-sm font-medium text-slate-700 mb-1">
                       Status
                     </label>
-                    <select
+                    <select aria-label="Status"
                       value={formData.status}
                       onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                       className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
@@ -1162,7 +1096,7 @@ export default function WorkforcePage() {
                       })}
                     </div>
                   ) : (
-                    <select
+                    <select aria-label="Outlet"
                       value={formData.outletIds[0] || ""}
                       onChange={(e) => setFormData({ ...formData, outletIds: [e.target.value] })}
                       className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
@@ -1181,7 +1115,7 @@ export default function WorkforcePage() {
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Joining Date
                   </label>
-                  <input
+                  <input aria-label="Joining Date"
                     type="date"
                     required
                     value={formData.joiningDate}
@@ -1213,65 +1147,13 @@ export default function WorkforcePage() {
           )}
         </TModal>
 
-        {/* Modal: Upload Document */}
-        <TModal open={!!docUploadItem} className="bg-black/50 p-4">
-          {docUploadItem && (
-            <div className="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden border border-slate-200">
-              <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
-                <h3 className="text-lg font-bold text-slate-900">Upload Document</h3>
-                <button onClick={() => setDocUploadItem(null)} className="cursor-pointer">
-                  <X className="h-5 w-5 text-slate-400 hover:text-slate-600" />
-                </button>
-              </div>
-              <form onSubmit={handleUploadDocSubmit} className="p-6 space-y-4">
-                <p className="text-sm text-slate-600">
-                  Upload verification/compliance document for <strong>{docUploadItem.name}</strong>.
-                </p>
-
-                <div className="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-[#D3232A] transition-colors cursor-pointer bg-slate-50">
-                  <input
-                    type="file"
-                    required
-                    onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                    className="hidden"
-                    id="file-upload"
-                  />
-                  <label htmlFor="file-upload" className="cursor-pointer block">
-                    <Upload className="mx-auto h-8 w-8 text-slate-400 mb-2" />
-                    <span className="text-sm font-semibold text-[#D3232A]">
-                      {selectedFile ? selectedFile.name : "Click to choose PDF or Image"}
-                    </span>
-                  </label>
-                </div>
-
-                <div className="flex justify-end gap-3 pt-4 border-t border-slate-200">
-                  <button
-                    type="button"
-                    onClick={() => setDocUploadItem(null)}
-                    className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-xl cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isUploading || !selectedFile}
-                    className="px-4 py-2 text-sm font-bold text-white bg-[#D3232A] hover:bg-[#b01e23] rounded-xl shadow-2xs disabled:opacity-50 cursor-pointer"
-                  >
-                    {isUploading ? "Uploading..." : "Upload File"}
-                  </button>
-                </div>
-              </form>
-            </div>
-          )}
-        </TModal>
-
         {/* Modal: Employee Profile & Deep Details (👁️ Eye Icon) */}
         <TModal open={!!selectedEmployeeDetail} className="bg-black/50 p-4">
           {selectedEmployeeDetail && (
             <div className="w-full max-w-lg bg-white rounded-2xl shadow-xl overflow-hidden border border-slate-200">
               {/* Profile Header */}
               <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-[#1A2335] text-white p-6 relative">
-                <button
+                <button aria-label="Close"
                   onClick={() => setSelectedEmployeeDetail(null)}
                   className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                 >

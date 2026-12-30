@@ -1,5 +1,6 @@
 "use client";
 
+import { apiErrorMessage } from "@/lib/apiError";
 import React, { useState } from "react";
 import { X, Clock, CheckCircle2, AlertCircle, MessageSquare, User, Building2, Star, Send, ShieldAlert } from "lucide-react";
 import { Ticket, useUpdateTicketStatusMutation } from "@/redux/slices/ticketApiSlice";
@@ -47,7 +48,7 @@ export default function TicketDetailModal({ ticket: ticketProp, isOpen, onClose,
       setComment("");
       onClose();
     } catch (err: any) {
-      setErrorMsg(err?.data?.message || err?.message || "Failed to update ticket status.");
+      setErrorMsg(apiErrorMessage(err, err?.message || "Failed to update ticket status."));
     }
   };
 
@@ -105,7 +106,7 @@ export default function TicketDetailModal({ ticket: ticketProp, isOpen, onClose,
               </h2>
             </div>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition-colors cursor-pointer"
           >
@@ -246,7 +247,7 @@ export default function TicketDetailModal({ ticket: ticketProp, isOpen, onClose,
                 </button>
               </div>
 
-              <textarea
+              <textarea aria-label="Add a response comment or resolution note"
                 rows={2}
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}

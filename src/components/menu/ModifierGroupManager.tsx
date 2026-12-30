@@ -1,5 +1,6 @@
 "use client";
 
+import { apiErrorMessage } from "@/lib/apiError";
 import SkeletonCard from "@/components/ui/SkeletonCard";
 import React, { useState } from "react";
 import {
@@ -208,7 +209,7 @@ export default function ModifierGroupManager() {
       setIsModalOpen(false);
       resetForm();
     } catch (err: any) {
-      setFormError(err?.data?.message || err?.message || "Failed to save modifier group");
+      setFormError(apiErrorMessage(err, err?.message || "Failed to save modifier group"));
     }
   };
 
@@ -217,8 +218,8 @@ export default function ModifierGroupManager() {
     try {
       await deleteModifierGroup({ id: groupToDelete.id, outletId: currentOutletId }).unwrap();
       setGroupToDelete(null);
-    } catch (err: any) {
-      alert(err?.data?.message || "Failed to delete modifier group");
+    } catch {
+      // The app-wide message already says what went wrong
     }
   };
 
@@ -392,7 +393,7 @@ export default function ModifierGroupManager() {
                 <p className="text-[11px] text-slate-500">Configure customizable extras & variations</p>
               </div>
             </div>
-            <button
+            <button aria-label="Close"
               type="button"
               onClick={() => setIsModalOpen(false)}
               className="w-7 h-7 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center transition cursor-pointer"
@@ -415,7 +416,7 @@ export default function ModifierGroupManager() {
               <label className="text-xs font-bold text-slate-700 block">
                 Group Name <span className="text-rose-500">*</span>
               </label>
-              <input
+              <input aria-label="Group Name"
                 type="text"
                 value={groupName}
                 onChange={(e) => setGroupName(e.target.value)}
@@ -427,7 +428,7 @@ export default function ModifierGroupManager() {
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-600 block">Description (Optional)</label>
-              <input
+              <input aria-label="Description (Optional)"
                 type="text"
                 value={groupDesc}
                 onChange={(e) => setGroupDesc(e.target.value)}
@@ -512,7 +513,7 @@ export default function ModifierGroupManager() {
                     </button>
 
                     {/* Option Name */}
-                    <input
+                    <input aria-label="Option name"
                       type="text"
                       value={opt.name}
                       onChange={(e) => handleOptionChange(idx, "name", e.target.value)}
@@ -526,7 +527,7 @@ export default function ModifierGroupManager() {
                       <span className="text-xs font-bold text-slate-400">
                         {selectionType === "MANDATORY_SINGLE" ? "₹" : "+₹"}
                       </span>
-                      <input
+                      <input aria-label="Extra price"
                         type="number"
                         min="0"
                         step="0.5"

@@ -29,7 +29,7 @@ export const KpiDrillDownDrawer = memo(function KpiDrillDownDrawer({
             </span>
             <h2 className="text-lg font-bold text-slate-900 leading-snug">{metric.title}</h2>
           </div>
-          <button
+          <button aria-label="Close"
             type="button"
             onClick={onClose}
             className="h-8 w-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors cursor-pointer"

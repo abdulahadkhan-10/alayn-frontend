@@ -31,8 +31,9 @@ const mutationSuccessMessages: Record<string, { title: string; message?: string 
   // Shifts & Rosters & Attendance
   createShift: { title: "Shift Created", message: "New work shift schedule configured." },
   assignShift: { title: "Shift Assigned", message: "Employee shift assignment recorded." },
-  requestSwap: { title: "Shift Swap Requested", message: "Swap request sent to supervisor." },
+  requestSwap: { title: "Shift Swap Requested", message: "Your colleague has to accept it first." },
   updateSwapStatus: { title: "Swap Status Updated", message: "Shift swap request processed." },
+  respondToSwap: { title: "Answer saved" },
   setWeeklyRoster: { title: "Weekly Roster Saved", message: "Staff weekly roster configuration updated." },
   clockIn: { title: "Clock In Recorded", message: "Attendance check-in logged." },
   clockOut: { title: "Clock Out Recorded", message: "Attendance check-out logged." },
@@ -44,12 +45,16 @@ const mutationSuccessMessages: Record<string, { title: string; message?: string 
   toggleMenuItemStatus: { title: "Item Status Toggled", message: "Menu availability updated." },
 
   // Inventory & Procurement
-  createItem: { title: "Inventory Item Created", message: "Item added to stock catalog." },
-  adjustStock: { title: "Stock Level Adjusted", message: "Inventory stock count updated." },
+  createItem: { title: "Item added" },
+  adjustStock: { title: "Stock updated" },
   logWaste: { title: "Waste Logged", message: "Inventory waste record created." },
-  createSupplier: { title: "Supplier Added", message: "Vendor contacts saved." },
-  createPurchaseOrder: { title: "Purchase Order Created", message: "PO issued to supplier." },
-  receivePOItem: { title: "Items Received", message: "Stock batch updated from PO receipt." },
+  createSupplier: { title: "Supplier added" },
+  updateSupplier: { title: "Supplier saved" },
+  deleteSupplier: { title: "Supplier deleted" },
+  createPurchaseOrder: { title: "Purchase order created" },
+  receivePOItem: { title: "Delivery received", message: "Your stock is updated." },
+  cancelPurchaseOrder: { title: "Order cancelled" },
+  closePurchaseOrder: { title: "Order closed" },
 
   // Orders
   updateOrderStatus: { title: "Order Status Updated", message: "Kitchen order status updated." },
@@ -57,10 +62,25 @@ const mutationSuccessMessages: Record<string, { title: string; message?: string 
   rejectAppOrder: { title: "Order Rejected" },
   callSwiggySupport: { title: "Swiggy Support Contacted", message: "Keep your phone close, they may call you." },
 
+  recordStockCount: { title: "Count saved" },
   // Closed days
   addClosedDays: { title: "Closed Days Saved", message: "The sales forecast will expect no sales then." },
   removeClosedDays: { title: "Closed Days Removed", message: "The sales forecast will count on normal sales again." },
   updateOperatingDays: { title: "Operating Days Saved", message: "Branch opening schedule saved." },
+};
+
+/** Plain titles for failures where the generated one reads badly ("Receive P O Item Failed") */
+const mutationFailedTitles: Record<string, string> = {
+  createItem: "Item not added",
+  adjustStock: "Stock not updated",
+  recordStockCount: "Count not saved",
+  createSupplier: "Supplier not added",
+  updateSupplier: "Supplier not saved",
+  deleteSupplier: "Supplier not deleted",
+  createPurchaseOrder: "Order not created",
+  receivePOItem: "Stock not added",
+  cancelPurchaseOrder: "Order not cancelled",
+  closePurchaseOrder: "Order not closed",
 };
 
 function formatEndpointTitle(endpointName: string): string {
@@ -89,8 +109,8 @@ export const rtkQueryToastMiddleware: Middleware = () => (next) => (action: any)
 
   // Ignore internal/silent background mutations to avoid spamming the user
   // (the Swiggy & Zomato screen shows its own result: a menu with problems is a "success" that sent nothing; the POS
-  // shows its own message with the ticket number; report emails save three schedules at once and show one message)
-  const silentEndpoints = ["refreshToken", "markAsRead", "markAllAsRead", "deleteNotification", "pushAppMenu", "setAppStoreOpen", "createOrder", "saveReportSchedule", "sendTestReportEmail", "resolveMapLink"];
+  // shows its own message with the ticket number; report emails save three schedules at once and show one message; staff import and group shifts say who was left out)
+  const silentEndpoints = ["refreshToken", "markAsRead", "markAllAsRead", "deleteNotification", "pushAppMenu", "setAppStoreOpen", "createOrder", "saveReportSchedule", "sendTestReportEmail", "resolveMapLink", "bulkUploadEmployees", "assignShift"];
   if (silentEndpoints.includes(endpointName)) {
     return next(action);
   }
@@ -102,7 +122,7 @@ export const rtkQueryToastMiddleware: Middleware = () => (next) => (action: any)
       if (action.payload?.appWarning) {
         showToast.warning("Please check the app", action.payload.appWarning);
       } else if (poRef) {
-        showToast.success("Purchase Order Created", `${poRef} issued to supplier.`);
+        showToast.success("Purchase order created", poRef);
       } else if (customMsg) {
         showToast.success(customMsg.title, customMsg.message);
       } else {
@@ -123,7 +143,7 @@ export const rtkQueryToastMiddleware: Middleware = () => (next) => (action: any)
         showToast.error("Part of Alayn Pro", extractErrorMessage(action));
         return next(action);
       }
-      const title = `${formatEndpointTitle(endpointName)} Failed`;
+      const title = mutationFailedTitles[endpointName] ?? `${formatEndpointTitle(endpointName)} Failed`;
       const errorMsg = extractErrorMessage(action);
       showToast.error(title, errorMsg);
     }

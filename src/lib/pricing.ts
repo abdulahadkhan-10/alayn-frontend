@@ -75,4 +75,6 @@ export function upgradeCredit(planCode: string | null | undefined, periodEnd?: s
   return Math.round(perDay * daysLeft * 100) / 100;
 }
 
-export const formatRupees = (amount: number) => `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+/** ₹250, or ₹2.10 when there are paise */
+export const formatRupees = (amount: number) =>
+  `₹${amount.toLocaleString("en-IN", { minimumFractionDigits: Math.round(amount * 100) % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;

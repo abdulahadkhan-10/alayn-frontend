@@ -1,5 +1,6 @@
 "use client";
 
+import { apiErrorMessage } from "@/lib/apiError";
 import SkeletonCard from "@/components/ui/SkeletonCard";
 import { TModal } from "@/components/ui/TModal";
 import React, { useState, useEffect, useMemo, useRef } from "react";
@@ -375,8 +376,8 @@ export default function LiveOrdersPage() {
         setSettlingOrder(updated);
       }
       setWaivingServiceChargeOrder(null);
-    } catch (err: any) {
-      alert(err?.data?.message || err?.message || "Failed to update service charge");
+    } catch {
+      // The app-wide message already says what went wrong
     }
   };
 
@@ -461,7 +462,7 @@ export default function LiveOrdersPage() {
         });
       }
     } catch (err: any) {
-      setCancelItemError(err?.data?.message || err?.message || "Failed to remove item from bill.");
+      setCancelItemError(apiErrorMessage(err, err?.message || "Failed to remove item from bill."));
     }
   };
 
@@ -512,14 +513,15 @@ export default function LiveOrdersPage() {
       setCouponError(null);
       setAppliedCoupon(null);
     }
-  }, [settlingOrder]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when another bill is opened
+  }, [settlingOrder?.id]);
 
-  const handleApplyCoupon = async () => {
-    if (!settlingOrder || !couponInput.trim()) return;
+  const handleApplyCoupon = async (code = couponInput) => {
+    if (!settlingOrder || !code.trim()) return;
     setCouponError(null);
     try {
       const res = await validateCoupon({
-        code: couponInput.trim().toUpperCase(),
+        code: code.trim().toUpperCase(),
         subtotalAmount: settlingOrder.subtotal,
         outletId: settlingOrder.outletId,
       }).unwrap();
@@ -527,10 +529,16 @@ export default function LiveOrdersPage() {
       setAppliedCoupon(res);
       setCouponError(null);
     } catch (err: any) {
-      setCouponError(err?.data?.message || err?.message || "Coupon code does not exist");
+      setCouponError(apiErrorMessage(err, err?.message || "Coupon code does not exist"));
       setAppliedCoupon(null);
     }
   };
+
+  // The bill changed while its coupon was applied (item or service charge removed): work the discount out again
+  useEffect(() => {
+    if (appliedCoupon) void handleApplyCoupon(appliedCoupon.code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settlingOrder?.subtotal]);
 
   const handleRemoveCoupon = () => {
     setAppliedCoupon(null);
@@ -590,7 +598,7 @@ export default function LiveOrdersPage() {
       console.error("Failed to update status", err);
       if (nextStatus === "COMPLETED") {
         // The server re-checks the split (amounts, verification) — show the cashier why it was refused
-        setSettleError(err?.data?.error?.message || err?.data?.message || "Could not settle the bill. Please try again.");
+        setSettleError(apiErrorMessage(err, "Could not settle the bill. Please try again."));
         setDuplicateReference(err?.data?.error?.code === "DUPLICATE_PAYMENT_REFERENCE");
       }
     }
@@ -941,7 +949,7 @@ export default function LiveOrdersPage() {
             {/* Search */}
             <div className="relative w-full sm:w-64 sm:min-w-32 sm:shrink">
               <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
-              <input
+              <input aria-label="Search ID or Table"
                 type="text"
                 placeholder="Search ID or Table..."
                 value={searchQuery}
@@ -1310,7 +1318,7 @@ export default function LiveOrdersPage() {
                     </p>
                   </div>
                 </div>
-                <button
+                <button aria-label="Close"
                   onClick={() => setSelectedOrder(null)}
                   className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition cursor-pointer"
                 >
@@ -2160,7 +2168,7 @@ export default function LiveOrdersPage() {
                               <button
                                 type="button"
                                 disabled={isValidatingCoupon || !couponInput.trim()}
-                                onClick={handleApplyCoupon}
+                                onClick={() => handleApplyCoupon()}
                                 className="px-4 py-2 bg-slate-900 hover:bg-black disabled:opacity-40 text-white text-xs font-semibold rounded-lg transition cursor-pointer shrink-0"
                               >
                                 {isValidatingCoupon ? "Checking…" : "Apply"}
@@ -2575,7 +2583,7 @@ export default function LiveOrdersPage() {
                 </div>
 
                 {/* Dropdown Selector */}
-                <select
+                <select aria-label="Reason for Cancellation"
                   value={selectedCancelPreset}
                   onChange={(e) => setSelectedCancelPreset(e.target.value)}
                   className="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 cursor-pointer shadow-xs transition"
@@ -2611,7 +2619,7 @@ export default function LiveOrdersPage() {
                 {/* Custom reason text input if "Other" is selected */}
                 {selectedCancelPreset === "Other (Specify reason)" && (
                   <div className="pt-1 animate-in fade-in duration-200">
-                    <input
+                    <input aria-label="Type specific reason for audit log"
                       type="text"
                       value={customCancelReason}
                       onChange={(e) => setCustomCancelReason(e.target.value)}
@@ -2713,7 +2721,7 @@ export default function LiveOrdersPage() {
                     </p>
                   </div>
                 </div>
-                <button
+                <button aria-label="Close"
                   onClick={() => setWaivingServiceChargeOrder(null)}
                   className="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 flex items-center justify-center cursor-pointer"
                 >
@@ -2745,7 +2753,7 @@ export default function LiveOrdersPage() {
                       {preset}
                     </button>
                   ))}
-                  <input
+                  <input aria-label="Or type custom reason"
                     type="text"
                     value={waiveReason}
                     onChange={(e) => setWaiveReason(e.target.value)}
@@ -2803,7 +2811,7 @@ export default function LiveOrdersPage() {
                     </p>
                   </div>
                 </div>
-                <button
+                <button aria-label="Close"
                   type="button"
                   disabled={isCancellingItem}
                   onClick={() => setCancellingItemTarget(null)}
@@ -2911,7 +2919,7 @@ export default function LiveOrdersPage() {
                       </div>
 
                       {cancelItemReasonPreset === "Other reason" && (
-                        <input
+                        <input aria-label="Type specific reason for audit log"
                           type="text"
                           value={cancelItemCustomReason}
                           onChange={(e) => setCancelItemCustomReason(e.target.value)}

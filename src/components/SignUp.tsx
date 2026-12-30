@@ -429,7 +429,7 @@ export default function SignupComponent() {
                         {step === 1 && (
                             <div className="space-y-3">
                                 <Field id="fullName" label="Full Name" icon={<User className={iconClasses} />} error={fieldErrors.fullName}>
-                                    <input
+                                    <input aria-label="Jordan Rivera"
                                         id="fullName"
                                         name="fullName"
                                         type="text"
@@ -445,7 +445,7 @@ export default function SignupComponent() {
                                 </Field>
 
                                 <Field id="email" label="Email Address" icon={<Mail className={iconClasses} />} error={fieldErrors.email}>
-                                    <input
+                                    <input aria-label="name@alayn.com"
                                         id="email"
                                         name="email"
                                         type="email"
@@ -461,7 +461,7 @@ export default function SignupComponent() {
                                 </Field>
 
                                 <Field id="phone" label="Phone Number" icon={<Phone className={iconClasses} />} error={fieldErrors.phone}>
-                                    <input
+                                    <input aria-label="+91 98765 43210"
                                         id="phone"
                                         name="phone"
                                         type="tel"
@@ -569,7 +569,7 @@ export default function SignupComponent() {
                                 {accountType === "SUPPLIER" ? (
                                     <>
                                         <Field id="supplierName" label="Company / Trading Name" icon={<Store className={iconClasses} />} error={fieldErrors.supplierName}>
-                                            <input
+                                            <input aria-label="e.g. Metro Agro & Dairy Farms Ltd"
                                                 id="supplierName"
                                                 name="supplierName"
                                                 type="text"
@@ -585,7 +585,7 @@ export default function SignupComponent() {
                                         </Field>
 
                                         <Field id="supplierCategory" label="Primary Supply Category" icon={<Tag className={iconClasses} />} error={fieldErrors.supplierCategory}>
-                                            <select
+                                            <select aria-label="Supplier category"
                                                 id="supplierCategory"
                                                 name="supplierCategory"
                                                 required
@@ -606,7 +606,7 @@ export default function SignupComponent() {
                                         </Field>
 
                                         <Field id="supplierAddress" label="Warehouse / Business Address & City" icon={<MapPin className={iconClasses} />} error={fieldErrors.supplierAddress}>
-                                            <input
+                                            <input aria-label="e.g. Plot 12, APMC Market Yard, Mumbai"
                                                 id="supplierAddress"
                                                 name="supplierAddress"
                                                 type="text"
@@ -621,7 +621,7 @@ export default function SignupComponent() {
                                         </Field>
 
                                         <Field id="supplierDeliveryTerms" label="Delivery Terms / Minimum Order (Optional)" icon={<Truck className={iconClasses} />} error={fieldErrors.supplierDeliveryTerms}>
-                                            <input
+                                            <input aria-label="e.g. Next day delivery, Min order ₹2,000"
                                                 id="supplierDeliveryTerms"
                                                 name="supplierDeliveryTerms"
                                                 type="text"
@@ -633,7 +633,7 @@ export default function SignupComponent() {
                                         </Field>
 
                                         <Field id="supplierGst" label="GSTIN / Business Tax ID (Optional)" icon={<Tag className={iconClasses} />}>
-                                            <input
+                                            <input aria-label="e.g. 27AAAAA0000A1Z5"
                                                 id="supplierGst"
                                                 name="supplierGst"
                                                 type="text"
@@ -647,7 +647,7 @@ export default function SignupComponent() {
                                 ) : (
                                     <>
                                         <Field id="businessName" label="Business / Restaurant Name" icon={<Store className={iconClasses} />} error={fieldErrors.businessName}>
-                                            <input
+                                            <input aria-label="Microsoft Cafe"
                                                 id="businessName"
                                                 name="businessName"
                                                 type="text"
@@ -663,7 +663,7 @@ export default function SignupComponent() {
                                         </Field>
 
                                         <Field id="locationsCount" label="Number of Locations" icon={<Store className={iconClasses} />} error={fieldErrors.locationsCount}>
-                                            <select
+                                            <select aria-label="Number of locations"
                                                 id="locationsCount"
                                                 name="locationsCount"
                                                 required
@@ -680,7 +680,7 @@ export default function SignupComponent() {
                                         </Field>
 
                                         <Field id="businessType" label="Business Type" icon={<Store className={iconClasses} />} error={fieldErrors.businessType}>
-                                            <select
+                                            <select aria-label="Business type"
                                                 id="businessType"
                                                 name="businessType"
                                                 required
@@ -698,7 +698,7 @@ export default function SignupComponent() {
                                         </Field>
 
                                         <Field id="contactDetail" label="Company Contact Detail (Email / Phone)" icon={<Phone className={iconClasses} />} error={fieldErrors.contactDetail}>
-                                            <input
+                                            <input aria-label="contact@company.com or +91 98765 43210"
                                                 id="contactDetail"
                                                 name="contactDetail"
                                                 type="text"

@@ -92,11 +92,11 @@ export function CustomDatePicker({ value, onChange, minDate, maxDate }: CustomDa
               className="relative z-10 p-5 bg-white rounded-3xl shadow-2xl border border-slate-200/50 w-[300px]"
             >
               <div className="flex items-center justify-between mb-5">
-                <button type="button" onClick={handlePrevMonth} className="p-1.5 hover:bg-slate-100 rounded-full transition-colors cursor-pointer text-slate-600 active:scale-95">
+                <button aria-label="Previous" type="button" onClick={handlePrevMonth} className="p-1.5 hover:bg-slate-100 rounded-full transition-colors cursor-pointer text-slate-600 active:scale-95">
                   <ChevronLeft className="h-5 w-5" />
                 </button>
                 <span className="text-base font-bold text-slate-900">{monthNames[currentMonth]} {currentYear}</span>
-                <button type="button" onClick={handleNextMonth} className="p-1.5 hover:bg-slate-100 rounded-full transition-colors cursor-pointer text-slate-600 active:scale-95">
+                <button aria-label="Next" type="button" onClick={handleNextMonth} className="p-1.5 hover:bg-slate-100 rounded-full transition-colors cursor-pointer text-slate-600 active:scale-95">
                   <ChevronRight className="h-5 w-5" />
                 </button>
               </div>

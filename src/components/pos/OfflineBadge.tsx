@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/common/ConfirmDialog";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, CloudUpload, RefreshCw, Wifi, WifiOff } from "lucide-react";
@@ -184,8 +185,8 @@ export default function OfflineBadge({ outletId, onSettle }: OfflineBadgeProps) 
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (window.confirm(`Remove bill ${q.payload.orderNumber} from this device? Only do this after entering it by hand.`)) {
+                        onClick={async () => {
+                          if (await askConfirm({ title: `Remove bill ${q.payload.orderNumber} from this device?`, message: "Only do this after entering it by hand.", confirmLabel: "Remove bill" })) {
                             void discardRefused(q.clientOrderId).then(() =>
                               setRefused((list) => list.filter((r) => r.clientOrderId !== q.clientOrderId))
                             );

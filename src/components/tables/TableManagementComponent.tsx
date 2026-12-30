@@ -1,3 +1,5 @@
+import LoadError from "@/components/common/LoadError";
+import { askConfirm } from "@/components/common/ConfirmDialog";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { TModal } from "@/components/ui/TModal";
 import Skeleton, { SkeletonTheme } from "react-loading-skeleton";
@@ -55,7 +57,8 @@ export default function TableManagementComponent() {
   // Data state
   const [tables, setTables] = useState<TableItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const setError = (message: string) => showToast.error("Table not updated", message);
 
   // Toolbar state
   const [search, setSearch] = useState("");
@@ -117,7 +120,7 @@ export default function TableManagementComponent() {
 
   const loadTables = useCallback(async () => {
     setLoading(true);
-    setError(null);
+    setLoadFailed(false);
 
     if (currentOutletId) {
       // Single outlet view
@@ -125,7 +128,7 @@ export default function TableManagementComponent() {
       if (res.ok && res.tables) {
         setTables(res.tables.map((t) => ({ ...t, outletId: t.outletId || currentOutletId })));
       } else {
-        setError(res.error || "Failed to load tables");
+        setLoadFailed(true);
       }
     } else {
       // All Outlets view: fetch tables across all specific branches concurrently
@@ -142,12 +145,12 @@ export default function TableManagementComponent() {
             if (res.ok && res.tables) {
               return res.tables.map((t) => ({ ...t, outletId: t.outletId || branch.id }));
             }
-            return [];
+            throw new Error(res.error);
           })
         );
         setTables(results.flat());
-      } catch (err: any) {
-        setError("Failed to load tables across outlets");
+      } catch {
+        setLoadFailed(true);
       }
     }
     setLoading(false);
@@ -240,7 +243,7 @@ export default function TableManagementComponent() {
     const targetOutletId = getTargetOutletId(table);
     if (!targetOutletId) return;
 
-    if (!window.confirm(`Delete Table ${table.tableNumber}? This cannot be undone.`)) return;
+    if (!(await askConfirm({ title: `Delete Table ${table.tableNumber}?`, message: "Its printed QR code will stop working. Other tables keep their numbers.", confirmLabel: "Delete table" }))) return;
     setPendingId(table.id);
     const res = await deleteTable(targetOutletId, table.id);
     setPendingId(null);
@@ -495,18 +498,18 @@ export default function TableManagementComponent() {
         />
 
         {/* Stats Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {!loadFailed && <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <StatCard label="Total Tables" value={stats.total} icon={Layers} colorClass="text-[#1B2A4A]" bgClass="bg-slate-100" />
           <StatCard label="Available" value={stats.availableCount} icon={CheckCircle2} colorClass="text-emerald-600" bgClass="bg-emerald-50" />
           <StatCard label="Occupied" value={stats.occupiedCount} icon={Users} colorClass="text-rose-600" bgClass="bg-rose-50" />
-        </div>
+        </div>}
 
         {/* Filter Toolbar */}
         <div className="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between shrink-0">
           
           <div className="relative w-full md:w-80">
             <Search className="absolute left-3.5 top-2.5 w-4 h-4 text-slate-400" />
-            <input
+            <input aria-label="Search table number, staff"
               type="text"
               placeholder="Search table number, staff..."
               value={search}
@@ -554,11 +557,8 @@ export default function TableManagementComponent() {
               ))}
             </div>
           </SkeletonTheme>
-        ) : error ? (
-          <div className="bg-rose-50 border border-rose-200 rounded-xl p-6 text-center text-rose-700">
-            <AlertCircle className="w-8 h-8 mx-auto mb-2 opacity-80" />
-            <p className="text-sm font-bold">{error}</p>
-          </div>
+        ) : loadFailed ? (
+          <LoadError what="your tables" onRetry={loadTables} />
         ) : filteredTables.length === 0 ? (
           <div className="bg-white border border-slate-200 rounded-xl p-12 text-center text-slate-400">
             <LayoutGrid className="w-12 h-12 mx-auto mb-3 opacity-30" />
@@ -638,7 +638,7 @@ export default function TableManagementComponent() {
                 <Plus className="w-5 h-5 text-[#D3232A]" />
                 <h3 className="text-lg font-bold text-[#1B2A4A]">Add Dining Tables</h3>
               </div>
-              <button
+              <button aria-label="Close"
                 onClick={() => setShowAddModal(false)}
                 className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition cursor-pointer"
               >
@@ -660,7 +660,7 @@ export default function TableManagementComponent() {
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     Select Target Outlet Location
                   </label>
-                  <select
+                  <select aria-label="Select Target Outlet Location"
                     value={targetAddOutletId}
                     onChange={(e) => setTargetAddOutletId(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-extrabold focus:outline-none focus:border-[#1B2A4A]"
@@ -678,7 +678,7 @@ export default function TableManagementComponent() {
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Number of Tables to Add
                 </label>
-                <input
+                <input aria-label="Number of Tables to Add"
                   type="number"
                   min="1"
                   max="50"
@@ -721,7 +721,7 @@ export default function TableManagementComponent() {
                   Assign Staff to Table #{assignStaffTable.tableNumber}
                 </h3>
               </div>
-              <button
+              <button aria-label="Close"
                 onClick={() => setAssignStaffTable(null)}
                 className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 transition cursor-pointer"
               >
@@ -732,7 +732,7 @@ export default function TableManagementComponent() {
             <div className="p-4 space-y-3">
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
+                <input aria-label="Search staff name"
                   type="text"
                   placeholder="Search staff name..."
                   value={staffSearch}
@@ -885,7 +885,7 @@ export default function TableManagementComponent() {
           <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl border border-slate-200 overflow-hidden text-center">
             <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
               <h3 className="text-sm font-bold text-[#1B2A4A]">Table #{printTable.tableNumber} QR Sticker</h3>
-              <button
+              <button aria-label="Close"
                 onClick={() => setPrintTable(null)}
                 className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
               >
@@ -940,7 +940,7 @@ export default function TableManagementComponent() {
           <div className="bg-white rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
             <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 shrink-0">
               <h3 className="text-sm font-bold text-[#1B2A4A]">Bulk QR Stickers ({tables.length} Tables)</h3>
-              <button
+              <button aria-label="Close"
                 onClick={() => setShowBulkPrint(false)}
                 className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
               >

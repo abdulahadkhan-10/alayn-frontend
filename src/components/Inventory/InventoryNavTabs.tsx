@@ -6,10 +6,10 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const tabs = [
-  { name: "Inventory",               href: "/inventory" },
-  { name: "Purchase Orders",         href: "/inventory/procurement" },
-  { name: "Vendors",                 href: "/inventory/procurement?tab=suppliers" },
-  { name: "Marketplace & Best Rates", href: "/inventory/procurement?tab=marketplace" },
+  { name: "Stock",           href: "/inventory" },
+  { name: "Purchase orders", href: "/inventory/procurement" },
+  { name: "Suppliers",       href: "/inventory/procurement?tab=suppliers" },
+  { name: "Marketplace",     href: "/inventory/procurement?tab=marketplace" },
 ];
 
 export default function InventoryNavTabs() {
@@ -42,11 +42,11 @@ export default function InventoryNavTabs() {
               key={tab.href}
               href={tab.href}
               className={cn(
-                "relative py-3.5 px-5 text-sm font-medium transition-colors duration-150 whitespace-nowrap",
+                "relative py-3.5 px-2.5 text-[13px] sm:px-5 sm:text-sm font-medium transition-colors duration-150 whitespace-nowrap",
                 "border-b-2",
                 isActive
                   ? "border-[#D3232A] text-slate-900 font-semibold"
-                  : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+                  : "border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300"
               )}
             >
               {tab.name}

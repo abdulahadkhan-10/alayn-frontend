@@ -1,5 +1,7 @@
 "use client";
 
+import LoadError from "@/components/common/LoadError";
+import { apiErrorMessage } from "@/lib/apiError";
 import { TModal } from "@/components/ui/TModal";
 import React, { useState, useEffect } from "react";
 import PageHeader from "@/components/common/PageHeader";
@@ -42,33 +44,6 @@ import {
   toDateTimeLocalValue,
 } from "@/lib/attendance";
 
-const DEMO_ATTENDANCE_LOGS = [
-  {
-    id: "att-1",
-    date: new Date().toISOString().split("T")[0],
-    checkInTime: "09:00 AM",
-    checkOutTime: "-- : --",
-    totalHours: "Working...",
-    status: "PRESENT",
-  },
-  {
-    id: "att-2",
-    date: new Date(Date.now() - 86400000).toISOString().split("T")[0],
-    checkInTime: "09:05 AM",
-    checkOutTime: "05:30 PM",
-    totalHours: "8 hrs 25 mins",
-    status: "PRESENT",
-  },
-  {
-    id: "att-3",
-    date: new Date(Date.now() - 86400000 * 2).toISOString().split("T")[0],
-    checkInTime: "09:25 AM",
-    checkOutTime: "05:15 PM",
-    totalHours: "7 hrs 50 mins",
-    status: "LATE",
-  },
-];
-
 // Clean Date Formatter for Attendance Logs
 function formatAttendanceDate(rawDate: string): string {
   if (!rawDate) return "—";
@@ -107,7 +82,7 @@ export default function AttendanceLogsPage() {
     user?.role === "MANAGER" ||
     user?.role === "SUPER_ADMIN";
 
-  const { data: apiLogsData, isLoading } = useGetAttendanceLogsQuery(outletId ? { outletId } : undefined);
+  const { data: apiLogsData, isLoading, isError, isFetching, refetch } = useGetAttendanceLogsQuery(outletId ? { outletId } : undefined);
   const { data: empApiData } = useGetEmployeesQuery(outletId ? { outletId } : undefined);
   const [clockIn, { isLoading: isClockingIn }] = useClockInMutation();
   const [clockOut, { isLoading: isClockingOut }] = useClockOutMutation();
@@ -137,8 +112,8 @@ export default function AttendanceLogsPage() {
   }, []);
 
   const punchLogs: AttendanceLog[] = React.useMemo(
-    () => apiLogsData?.data || (isLoading ? [] : DEMO_ATTENDANCE_LOGS),
-    [apiLogsData, isLoading]
+    () => apiLogsData?.data || [],
+    [apiLogsData]
   );
 
   // Approved leave days appear as "On leave" rows, so they aren't mistaken for no-shows
@@ -264,75 +239,18 @@ export default function AttendanceLogsPage() {
   const gracePeriodMins = outletsData.find((o) => o.id === outletId)?.lateGraceMinutes ?? 30;
 
   const attendanceMetrics = React.useMemo(() => {
+    const now = new Date();
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
     // Approved-leave days are shown in the table but aren't attendance records
-    const targetLogs = (userLogs as AttendanceLog[]).filter((l) => !l.onLeave);
-    const totalLogs = targetLogs.length;
-
-    if (totalLogs === 0) {
-      return {
-        rate: "0%",
-        subtext: isManagerOrOwner ? "No store records yet" : "0 Shifts Scheduled",
-        daysWorkedStr: "0 Days",
-        daysWorkedSubtext: isManagerOrOwner ? "0 Store shifts completed" : "No shifts logged this month",
-        totalHoursStr: "0 hrs",
-        avgHoursSubtext: isManagerOrOwner ? "Average across outlet" : "Average 0 hrs / shift",
-      };
-    }
-
-    const presentLogs = targetLogs.filter(
-      (l: any) => l.status === "PRESENT" || l.status === "LATE" || l.checkInTime || l.clockIn
-    );
-    // Split shifts create several punches per day: count each employee-day once
-    const presentCount = new Set((presentLogs as AttendanceLog[]).map(employeeDayKey)).size;
-    const lateCount = new Set(
-      (targetLogs as AttendanceLog[]).filter((l) => l.isLate ?? l.status === "LATE").map(employeeDayKey)
-    ).size;
-    const onTimeCount = Math.max(0, presentCount - lateCount);
-    const rateNum = Math.round((presentCount / Math.max(totalLogs, 1)) * 100);
-
-    const daysWorkedStr = `${presentCount} ${presentCount === 1 ? "Day" : "Days"}`;
-    const daysWorkedSubtext = isManagerOrOwner
-      ? `${presentCount} shifts logged (${onTimeCount} on time${lateCount > 0 ? ` · ${lateCount} late` : ""})`
-      : `${presentCount} shifts completed (${onTimeCount} on time${lateCount > 0 ? ` · ${lateCount} late` : ""})`;
-
-    let totalHours = 0;
-    targetLogs.forEach((l: any) => {
-      if (l.totalHours && typeof l.totalHours === "number") {
-        totalHours += l.totalHours;
-      } else if (l.totalHours && typeof l.totalHours === "string") {
-        const match = l.totalHours.match(/(\d+)\s*hrs?/i);
-        if (match) totalHours += parseInt(match[1], 10);
-        else totalHours += 8;
-      } else {
-        const inStr = l.clockIn || l.checkInTime;
-        const outStr = l.clockOut || l.checkOutTime;
-        if (inStr && outStr && outStr !== "-- : --" && outStr !== "--:--") {
-          const inDate = new Date(inStr);
-          const outDate = new Date(outStr);
-          if (!isNaN(inDate.getTime()) && !isNaN(outDate.getTime())) {
-            totalHours += Math.max(0, (outDate.getTime() - inDate.getTime()) / 3600000);
-          } else {
-            totalHours += 8;
-          }
-        } else if (!outStr || outStr === "-- : --" || outStr === "--:--") {
-          totalHours += 0;
-        } else {
-          totalHours += 8;
-        }
-      }
-    });
-
-    const avgHours = (totalHours / Math.max(totalLogs, 1)).toFixed(1);
-
+    const punches = (userLogs as AttendanceLog[]).filter((l) => !l.onLeave && String(l.date || "").startsWith(month));
+    // Split shifts create several punches per day: count each person once a day
+    const worked = new Set(punches.map(employeeDayKey)).size;
+    const late = new Set(punches.filter((l) => l.isLate ?? l.status === "LATE").map(employeeDayKey)).size;
     return {
-      rate: `${rateNum}%`,
-      subtext: isManagerOrOwner
-        ? `${presentCount} Present records out of ${totalLogs}`
-        : `${presentCount} Shifts Present out of ${totalLogs}`,
-      daysWorkedStr,
-      daysWorkedSubtext,
-      totalHoursStr: `${Math.round(totalHours)} hrs`,
-      avgHoursSubtext: `Average ${avgHours} hrs / shift`,
+      onTime: worked === 0 ? "–" : `${Math.round(((worked - late) / worked) * 100)}%`,
+      onTimeNote: worked === 0 ? "No one has clocked in this month" : late === 0 ? "No late arrivals" : `${late} late arrival${late === 1 ? "" : "s"}`,
+      worked: String(worked),
+      workedNote: isManagerOrOwner ? "Each person counted once a day" : "Days you clocked in",
     };
   }, [userLogs, isManagerOrOwner]);
 
@@ -399,7 +317,7 @@ export default function AttendanceLogsPage() {
         setIsShiftActive(false);
         setFeedbackMsg("Clock Out successful! Shift record saved.");
       } catch (err: any) {
-        const message = err?.data?.message || err?.message || "Failed to clock out";
+        const message = apiErrorMessage(err, err?.message || "Failed to clock out");
         setErrorMsg(message);
         setIsShiftActive(false);
       }
@@ -409,12 +327,12 @@ export default function AttendanceLogsPage() {
   const isPunchingOut = isClockingOut || punching === "out";
 
   // Render Skeleton Loader while API is fetching
-  if (isLoading) {
+  if (isLoading || (isError && !apiLogsData)) {
     return (
       <>
         <div className="space-y-6">
           <WorkforceHeaderNav />
-          <WorkforceSkeleton />
+          {isLoading ? <WorkforceSkeleton /> : <LoadError what="attendance" onRetry={refetch} busy={isFetching} />}
         </div>
       </>
     );
@@ -515,23 +433,23 @@ export default function AttendanceLogsPage() {
             <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">This Month's Attendance</span>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">On time this month</span>
                   <UserCheck className="h-5 w-5 text-emerald-600" />
                 </div>
                 <div className="mt-4">
-                  <div className="text-3xl font-bold text-slate-900">{attendanceMetrics.rate}</div>
-                  <div className="text-xs text-slate-500 mt-1">{attendanceMetrics.subtext}</div>
+                  <div className="text-3xl font-bold text-slate-900">{attendanceMetrics.onTime}</div>
+                  <div className="text-xs text-slate-500 mt-1">{attendanceMetrics.onTimeNote}</div>
                 </div>
               </div>
 
               <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Days Worked (This Month)</span>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Days worked this month</span>
                   <CalendarCheck className="h-5 w-5 text-blue-600" />
                 </div>
                 <div className="mt-4">
-                  <div className="text-3xl font-bold text-slate-900">{attendanceMetrics.daysWorkedStr}</div>
-                  <div className="text-xs text-slate-500 mt-1">{attendanceMetrics.daysWorkedSubtext}</div>
+                  <div className="text-3xl font-bold text-slate-900">{attendanceMetrics.worked}</div>
+                  <div className="text-xs text-slate-500 mt-1">{attendanceMetrics.workedNote}</div>
                 </div>
               </div>
 
@@ -551,23 +469,23 @@ export default function AttendanceLogsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Overall Attendance Rate</span>
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">On time this month</span>
                 <UserCheck className="h-5 w-5 text-emerald-600" />
               </div>
               <div className="mt-4">
-                <div className="text-3xl font-bold text-slate-900">{attendanceMetrics.rate}</div>
-                <div className="text-xs text-slate-500 mt-1">{attendanceMetrics.subtext}</div>
+                <div className="text-3xl font-bold text-slate-900">{attendanceMetrics.onTime}</div>
+                <div className="text-xs text-slate-500 mt-1">{attendanceMetrics.onTimeNote}</div>
               </div>
             </div>
 
             <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Store Shifts Completed</span>
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Staff days this month</span>
                 <CalendarCheck className="h-5 w-5 text-blue-600" />
               </div>
               <div className="mt-4">
-                <div className="text-3xl font-bold text-slate-900">{attendanceMetrics.daysWorkedStr}</div>
-                <div className="text-xs text-slate-500 mt-1">{attendanceMetrics.daysWorkedSubtext}</div>
+                <div className="text-3xl font-bold text-slate-900">{attendanceMetrics.worked}</div>
+                <div className="text-xs text-slate-500 mt-1">{attendanceMetrics.workedNote}</div>
               </div>
             </div>
 
@@ -687,7 +605,7 @@ export default function AttendanceLogsPage() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-3.5 bg-slate-50/80 border-t border-slate-200 text-xs text-slate-600">
             <div className="flex items-center gap-2">
               <span>Show</span>
-              <select
+              <select aria-label="Rows per page"
                 value={pageSize}
                 onChange={(e) => {
                   setPageSize(Number(e.target.value));
@@ -708,7 +626,7 @@ export default function AttendanceLogsPage() {
             </div>
 
             <div className="flex items-center gap-1.5">
-              <button
+              <button aria-label="Previous"
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={safeCurrentPage === 1}
                 className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white transition-colors cursor-pointer"
@@ -718,7 +636,7 @@ export default function AttendanceLogsPage() {
               <span className="px-2 font-medium">
                 Page {safeCurrentPage} of {totalPages}
               </span>
-              <button
+              <button aria-label="Next"
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 disabled={safeCurrentPage >= totalPages}
                 className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white transition-colors cursor-pointer"
@@ -733,7 +651,7 @@ export default function AttendanceLogsPage() {
         <TModal open={!!editingLog} className="bg-black/40 backdrop-blur-xs p-4">
           {editingLog && (
             <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl relative border border-slate-200">
-              <button
+              <button aria-label="Close"
                 onClick={() => setEditingLog(null)}
                 className="absolute right-4 top-4 text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"
               >
@@ -754,7 +672,7 @@ export default function AttendanceLogsPage() {
               <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">Clock in</label>
-                  <input
+                  <input aria-label="Clock in"
                     type="datetime-local"
                     value={editIn}
                     onChange={(e) => setEditIn(e.target.value)}
@@ -763,7 +681,7 @@ export default function AttendanceLogsPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">Clock out</label>
-                  <input
+                  <input aria-label="Clock out"
                     type="datetime-local"
                     value={editOut}
                     onChange={(e) => setEditOut(e.target.value)}
@@ -774,7 +692,7 @@ export default function AttendanceLogsPage() {
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                     Reason <span className="text-red-500">*</span>
                   </label>
-                  <input
+                  <input aria-label="Reason"
                     type="text"
                     value={editReason}
                     onChange={(e) => setEditReason(e.target.value)}

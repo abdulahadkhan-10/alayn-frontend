@@ -238,7 +238,7 @@ export async function adjustInventoryStock(
     outletId,
   });
   if (result.ok) {
-    showToast.success("Stock Adjusted", `Inventory stock updated (${reason}).`);
+    showToast.success("Stock updated");
     return { ok: true };
   }
   showToast.error("Stock Adjustment Failed", result.error);
@@ -398,6 +398,7 @@ export interface QROrderItemInput {
 
 export interface CreateQROrderPayload {
   tableToken: string;
+  clientOrderId?: string;
   items: QROrderItemInput[];
   customerName?: string;
   customerPhone?: string;

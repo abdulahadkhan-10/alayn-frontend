@@ -8,7 +8,8 @@ export const employeeApi = baseApi.injectEndpoints({
         return {
           url: "/employees",
           method: "GET",
-          params: restParams,
+          // The server sends only 20 unless asked for more
+          params: { limit: 1000, ...restParams },
           headers: outletId ? { "x-outlet-id": outletId } : undefined,
         };
       },
@@ -27,14 +28,6 @@ export const employeeApi = baseApi.injectEndpoints({
         url: `/employees/${id}`,
         method: "PATCH",
         body,
-      }),
-      invalidatesTags: ["Employee"],
-    }),
-    uploadDocument: builder.mutation({
-      query: ({ id, formData }) => ({
-        url: `/employees/${id}/documents`,
-        method: "POST",
-        body: formData,
       }),
       invalidatesTags: ["Employee"],
     }),
@@ -77,7 +70,6 @@ export const {
   useGetEmployeesQuery,
   useCreateEmployeeMutation,
   useUpdateEmployeeMutation,
-  useUploadDocumentMutation,
   useBulkUploadEmployeesMutation,
   useGetLeaveRequestsQuery,
   useCreateLeaveRequestMutation,

@@ -1,5 +1,7 @@
 "use client";
 
+import { askConfirm } from "@/components/common/ConfirmDialog";
+import { apiErrorMessage } from "@/lib/apiError";
 import { useTabsPill } from "@/lib/useTabsPill";
 import React, { useState, useMemo } from "react";
 import {
@@ -137,6 +139,8 @@ export default function CouponsSettingsTab() {
         discountType === "PERCENTAGE" && maxDiscountAmount ? parseFloat(maxDiscountAmount) : undefined,
       usageLimit: usageLimit ? parseInt(usageLimit, 10) : undefined,
       outletId: targetOutletId === "ALL" ? null : targetOutletId,
+      // Works until the end of the chosen day, India time
+      expiresAt: expiresAt ? new Date(`${expiresAt}T23:59:59+05:30`).toISOString() : undefined,
     };
 
     try {
@@ -147,7 +151,7 @@ export default function CouponsSettingsTab() {
     } catch (err: any) {
       setFeedback({
         type: "error",
-        message: err?.data?.message || "Failed to create coupon. Please check inputs.",
+        message: apiErrorMessage(err, "Failed to create coupon. Please check inputs."),
       });
     }
   };
@@ -162,20 +166,20 @@ export default function CouponsSettingsTab() {
     } catch (err: any) {
       setFeedback({
         type: "error",
-        message: err?.data?.message || "Failed to update coupon status.",
+        message: apiErrorMessage(err, "Failed to update coupon status."),
       });
     }
   };
 
   const handleDelete = async (coupon: RestaurantCoupon) => {
-    if (!confirm(`Are you sure you want to remove coupon "${coupon.code}"?`)) return;
+    if (!(await askConfirm({ title: `Delete coupon ${coupon.code}?`, message: "Customers can no longer use it.", confirmLabel: "Delete coupon" }))) return;
     try {
       const res = await deleteCoupon(coupon.id).unwrap();
       setFeedback({ type: "success", message: res.message || `Coupon "${coupon.code}" deleted.` });
     } catch (err: any) {
       setFeedback({
         type: "error",
-        message: err?.data?.message || "Failed to delete coupon.",
+        message: apiErrorMessage(err, "Failed to delete coupon."),
       });
     }
   };
@@ -246,7 +250,7 @@ export default function CouponsSettingsTab() {
       <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-          <input
+          <input aria-label="Search coupon code or description"
             type="text"
             placeholder="Search coupon code or description..."
             value={searchQuery}
@@ -475,7 +479,7 @@ export default function CouponsSettingsTab() {
                 </p>
               </div>
             </div>
-            <button
+            <button aria-label="Close"
               type="button"
               onClick={() => setIsCreateModalOpen(false)}
               className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 transition cursor-pointer"
@@ -489,7 +493,7 @@ export default function CouponsSettingsTab() {
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Coupon Code <span className="text-rose-500">*</span>
             </label>
-            <input
+            <input aria-label="Coupon Code"
               type="text"
               required
               placeholder="e.g. WELCOME10, FLAT50, CORP20"
@@ -541,7 +545,7 @@ export default function CouponsSettingsTab() {
                 Discount Value <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
-                <input
+                <input aria-label="Discount Value"
                   type="number"
                   step="0.01"
                   required
@@ -564,7 +568,7 @@ export default function CouponsSettingsTab() {
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2 text-xs font-bold text-slate-400">₹</span>
-                <input
+                <input aria-label="Minimum Bill Amount (Optional)"
                   type="number"
                   placeholder="e.g. 500"
                   value={minOrderAmount}
@@ -581,7 +585,7 @@ export default function CouponsSettingsTab() {
                 </label>
                 <div className="relative">
                   <span className="absolute left-3 top-2 text-xs font-bold text-slate-400">₹</span>
-                  <input
+                  <input aria-label="Maximum Discount Cap (Optional)"
                     type="number"
                     placeholder="e.g. 200 (max cap)"
                     value={maxDiscountAmount}
@@ -595,7 +599,7 @@ export default function CouponsSettingsTab() {
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Total Usage Limit (Optional)
                 </label>
-                <input
+                <input aria-label="Total Usage Limit (Optional)"
                   type="number"
                   placeholder="e.g. 100 uses"
                   value={usageLimit}
@@ -611,7 +615,7 @@ export default function CouponsSettingsTab() {
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 Expiry Date (Optional)
               </label>
-              <input
+              <input aria-label="Expiry Date (Optional)"
                 type="date"
                 value={expiresAt}
                 onChange={(e) => setExpiresAt(e.target.value)}
@@ -623,7 +627,7 @@ export default function CouponsSettingsTab() {
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 Branch Applicability
               </label>
-              <select
+              <select aria-label="Branch Applicability"
                 value={targetOutletId}
                 onChange={(e) => setTargetOutletId(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-[#1B2A4A]"
@@ -642,7 +646,7 @@ export default function CouponsSettingsTab() {
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Description / Notes (Optional)
             </label>
-            <input
+            <input aria-label="Description / Notes (Optional)"
               type="text"
               placeholder="e.g. Special festive offer for dining customers"
               value={description}

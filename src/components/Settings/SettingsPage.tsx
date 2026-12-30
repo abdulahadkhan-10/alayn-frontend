@@ -230,7 +230,8 @@ export default function SettingsPage() {
         phone: outletPhoneInput.trim() || undefined,
         receiptTagline: taglineInput.trim() || undefined,
         receiptFooter: footerInput.trim() || undefined,
-        upiId: upiIdInput.trim() || undefined,
+        // Only the owner can change where the money goes
+        ...(user?.role === "BUSINESS_OWNER" ? { upiId: upiIdInput.trim() || undefined } : {}),
       }).unwrap();
     } catch {
       // The app-wide message already says what went wrong
@@ -535,8 +536,8 @@ export default function SettingsPage() {
                     </div>
                     <div>
                       <label htmlFor="upi-id" className={FIELD_LABEL}>UPI ID</label>
-                      <input id="upi-id" type="text" value={upiIdInput} onChange={(e) => setUpiIdInput(e.target.value)} className={FIELD} placeholder="name@bank" />
-                      <p className="mt-1 text-sm text-slate-500">UPI payments from the bill and table QR go here.</p>
+                      <input id="upi-id" type="text" value={upiIdInput} onChange={(e) => setUpiIdInput(e.target.value)} className={`${FIELD} disabled:bg-slate-50 disabled:text-slate-500`} placeholder="name@bank" disabled={user?.role !== "BUSINESS_OWNER"} />
+                      <p className="mt-1 text-sm text-slate-500">UPI payments from the bill and table QR go here.{user?.role !== "BUSINESS_OWNER" && " Only the owner can change this."}</p>
                     </div>
                     <div>
                       <label htmlFor="tagline" className={FIELD_LABEL}>Line under your name</label>

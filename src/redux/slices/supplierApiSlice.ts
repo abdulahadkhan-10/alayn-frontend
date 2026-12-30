@@ -203,7 +203,11 @@ export const supplierApi = baseApi.injectEndpoints({
         return `/suppliers/compare?${queryParams.toString()}`;
       },
       providesTags: ["SupplierCatalog"],
-      transformResponse: (response: any) => response?.data ?? response,
+      // Here the server sends the product's name as `itemName`
+      transformResponse: (response: { data: Omit<SupplierComparisonResult, "allOptions"> & { allOptions: (ComparisonOption & { itemName: string })[] } }) => ({
+        ...response.data,
+        allOptions: response.data.allOptions.map((o) => ({ ...o, name: o.itemName })),
+      }),
     }),
   }),
 });

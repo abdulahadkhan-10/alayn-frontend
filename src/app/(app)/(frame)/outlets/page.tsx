@@ -1,31 +1,15 @@
 "use client";
 
+import { askConfirm } from "@/components/common/ConfirmDialog";
+import LoadError from "@/components/common/LoadError";
 import React, { useState } from "react";
 import PageHeader from "@/components/common/PageHeader";
 import Link from "next/link";
-import { 
-  Store, 
-  Plus, 
-  Search, 
-  MapPin, 
-  CheckCircle2, 
-  ShieldAlert, 
-  ArrowRight,
-  RefreshCw,
-  SlidersHorizontal,
-  Landmark,
-  CreditCard,
-  Sparkles,
-  Calendar,
-  AlertTriangle,
-  Receipt,
-  Trash2
-} from "lucide-react";
 import { useAppSelector } from "@/redux/store/hooks";
 import { useGetOutletsQuery, useDeleteOutletMutation } from "@/redux/slices/outletApiSlice";
 import { useBranch } from "@/lib/BranchContext";
 import SubscriptionRenewModal from "@/components/subscription/SubscriptionRenewModal";
-import Skeleton, { SkeletonTheme } from "react-loading-skeleton";
+import Skeleton from "react-loading-skeleton";
 import "react-loading-skeleton/dist/skeleton.css";
 import { effectivePlan, PLANS } from "@/lib/pricing";
 
@@ -33,7 +17,7 @@ const planLabel = (planCode: string) => PLANS[effectivePlan(planCode)].name;
 
 export default function OutletsLedgerPage() {
   const user = useAppSelector((state) => state.auth.user);
-  const { data: outletsData, isLoading, refetch } = useGetOutletsQuery();
+  const { data: outletsData, isLoading, isError, isFetching, refetch } = useGetOutletsQuery();
   const { activeBranch, setActiveBranch, refreshBranches } = useBranch();
   const [deleteOutlet, { isLoading: isDeletingOutlet }] = useDeleteOutletMutation();
 
@@ -55,31 +39,12 @@ export default function OutletsLedgerPage() {
     );
   });
 
-  // Access Restricted Guard for Managers / Staff / Kitchen
   if (!isAuthorized) {
     return (
-      <>
-          <div className="max-w-2xl mx-auto py-12 text-center">
-            <div className="bg-white rounded-3xl p-8 sm:p-12 shadow-xl border border-slate-100 flex flex-col items-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-red-50 text-[#D3232A] mb-6 shadow-xs">
-                <ShieldAlert className="h-8 w-8" />
-              </div>
-              <h1 className="text-2xl font-bold text-slate-800 tracking-tight mb-3">
-                Access Restricted
-              </h1>
-              <p className="text-sm text-slate-500 max-w-md font-medium leading-relaxed mb-8">
-                The Outlet Ledger view is reserved exclusively for <strong>Business Owners</strong> and <strong>Super Admins</strong>.
-              </p>
-              <Link
-                href="/dashboard"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#D3232A] px-6 py-3 text-sm font-bold text-white shadow-md hover:bg-[#b01e23] transition-all"
-              >
-                Return to Dashboard
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-          </div>
-        </>
+      <div className="mx-auto max-w-md py-20 text-center">
+        <h1 className="text-xl font-semibold text-slate-900">Only the owner can open this page</h1>
+        <Link href="/dashboard" className="mt-5 inline-flex h-10 items-center rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-800">Go to Overview</Link>
+      </div>
     );
   }
 
@@ -92,286 +57,118 @@ export default function OutletsLedgerPage() {
 
   return (
     <>
-        <div className="max-w-[1500px] mx-auto space-y-6 pb-12">
-          {/* Top Header Banner */}
-          <PageHeader
-            title="Outlet & Subscription Ledger"
-            subtitle={`${outlets.length} registered ${outlets.length === 1 ? "outlet" : "outlets"} · Manage your branches, monthly subscriptions, and live terminal statuses.`}
-            badge={
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
-                <Store className="h-3.5 w-3.5" />
-                Branch Ledger Active
-              </span>
-            }
-            actions={
+      <div className="mx-auto max-w-[1500px] space-y-6 pb-12">
+        <PageHeader
+          title="Locations"
+          subtitle="Your outlets and when their plans end."
+          actions={
             <>
-              <Link
-                href="/settings/billing"
-                className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition-colors cursor-pointer shadow-2xs"
-              >
-                <Receipt className="h-3.5 w-3.5 text-[#D3232A]" />
-                Billing & Receipts
+              <Link href="/settings/billing" className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                Billing
               </Link>
-              <button
-                onClick={() => refetch()}
-                className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition-colors cursor-pointer shadow-2xs"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Refresh
-              </button>
-              <Link
-                href="/outlets/create"
-                className="flex items-center gap-2 rounded-xl bg-[#D3232A] hover:bg-[#b01e23] px-4 py-2.5 text-xs font-bold text-white transition-all shadow-md cursor-pointer hover:-translate-y-[1px]"
-              >
-                <Plus className="h-4 w-4" />
-                Register New Outlet
+              <Link href="/outlets/create" className="inline-flex h-10 items-center rounded-xl bg-[#D3232A] px-4 text-sm font-semibold text-white hover:bg-[#b01e23]">
+                Add outlet
               </Link>
             </>
-            }
-          />
+          }
+        />
 
-          {/* Pending Activation Banner */}
-          {(() => {
-            const pendingList = (outlets as any[]).filter((item) => {
-              const sub = item.subscription;
-              if (!sub || sub.status !== "ACTIVE") return true;
-              if (sub.currentPeriodEnd && new Date(sub.currentPeriodEnd) <= new Date()) return true;
-              return false;
-            });
-
-            if (pendingList.length === 0) return null;
-
-            return (
-              <div className="rounded-2xl bg-amber-50/90 border border-amber-200/90 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-800 shrink-0 mt-0.5">
-                    <AlertTriangle className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-xs sm:text-sm font-bold text-amber-950">
-                      {pendingList.length === 1 
-                        ? `1 outlet requires subscription payment (${pendingList[0].name})` 
-                        : `${pendingList.length} outlets require subscription payment`}
-                    </h2>
-                    <p className="text-xs text-amber-800 font-medium mt-0.5">
-                      Operational features (POS counters, Live KDS, Inventory telemetry, and Menu items) remain locked until subscription payment is completed.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedOutletForRenew(pendingList[0])}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#D3232A] hover:bg-[#b01e23] text-white px-4 py-2.5 text-xs font-bold transition-all shadow-sm shrink-0 cursor-pointer hover:-translate-y-[0.5px]"
-                >
-                  <CreditCard className="h-3.5 w-3.5" />
-                  Pay & Unlock Branch
-                </button>
-              </div>
-            );
-          })()}
-
-          {/* Filter & Search Bar */}
-          <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="relative w-full sm:w-80">
-              <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-                <Search className="h-4 w-4 text-slate-400" />
-              </div>
+        {isLoading ? (
+          <Skeleton count={3} height={84} borderRadius={16} />
+        ) : isError && !outletsData ? (
+          <LoadError what="your outlets" onRetry={refetch} busy={isFetching} />
+        ) : (
+          <>
+            {outlets.length > 5 && (
               <input
-                type="text"
+                type="search"
+                aria-label="Find an outlet"
+                placeholder="Find an outlet"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by outlet name, city..."
-                className="block w-full rounded-xl border-0 py-2 pl-10 pr-4 text-slate-900 ring-1 ring-inset ring-slate-200 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-[#D3232A] sm:text-xs bg-slate-50/50 focus:bg-white transition-all"
+                className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm focus:border-slate-900 focus:outline-none sm:w-80"
               />
-            </div>
-
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span>Showing {filteredOutlets.length} of {outlets.length} Outlets</span>
-            </div>
-          </div>
-
-          {/* Ledger Table */}
-          <div className="bg-white rounded-3xl border border-slate-100 shadow-xs overflow-hidden">
-            {isLoading ? (
-              <SkeletonTheme baseColor="#E2E8F0" highlightColor="#F8FAFC">
-                <div className="p-6 space-y-4">
-                  <Skeleton height={24} width={200} borderRadius={6} />
-                  <Skeleton count={4} height={56} borderRadius={12} />
-                </div>
-              </SkeletonTheme>
-            ) : filteredOutlets.length === 0 ? (
-              <div className="p-12 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-50 text-slate-400 mx-auto mb-3">
-                  <Store className="h-6 w-6" />
-                </div>
-                <h3 className="text-base font-bold text-slate-900 mb-1">No Outlets Found</h3>
-                <p className="text-xs text-slate-500 mb-6 font-medium">
-                  {searchQuery ? "No outlet matches your search query." : "You haven't registered any restaurant outlets yet."}
-                </p>
-                <Link
-                  href="/outlets/create"
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#D3232A] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#b01e23] transition-all"
-                >
-                  <Plus className="h-4 w-4" />
-                  Register First Outlet
-                </Link>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                      <th scope="col" className="py-3.5 px-5">Branch ID</th>
-                      <th scope="col" className="py-3.5 px-5">Outlet / Branch</th>
-                      <th scope="col" className="py-3.5 px-5">Location</th>
-                      <th scope="col" className="py-3.5 px-5">Subscription Status</th>
-                      <th scope="col" className="py-3.5 px-5">Validity</th>
-                      <th scope="col" className="py-3.5 px-5 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                    {filteredOutlets.map((outlet: any, idx: number) => {
-                      const isActive = activeBranch?.id === outlet.id;
-                      const ledgerId = `#OUT-${String(idx + 1).padStart(3, "0")}`;
-                      const sub = outlet.subscription;
-                      const isSubActive = sub?.status === "ACTIVE";
-                      const isExpired = sub?.status === "EXPIRED" || (sub?.currentPeriodEnd && new Date(sub.currentPeriodEnd) < new Date());
-                      const daysLeft = calculateDaysRemaining(sub?.currentPeriodEnd);
-
-                      return (
-                        <tr key={outlet.id} className="hover:bg-slate-50/80 transition-colors">
-                          <td className="py-4 px-5 font-mono text-[11px] font-bold text-slate-400">
-                            {ledgerId}
-                          </td>
-                          <td className="py-4 px-5">
-                            <div className="flex items-center gap-3">
-                              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-50 text-[#D3232A] font-bold shrink-0 shadow-xs">
-                                <Store className="h-4 w-4" />
-                              </div>
-                              <div>
-                                <p className="font-bold text-slate-900 text-xs sm:text-sm">{outlet.name}</p>
-                                <span className="text-[10px] text-slate-400 font-medium">{outlet.subscription?.planCode ? planLabel(outlet.subscription.planCode) : "No plan yet"}</span>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-4 px-5">
-                            <div className="space-y-0.5">
-                              <div className="flex items-center gap-1.5 text-slate-600">
-                                <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                                <span className="truncate max-w-[200px]">{outlet.address}</span>
-                              </div>
-                              <div className="flex items-center gap-1 text-[11px] text-slate-400">
-                                <Landmark className="h-3 w-3 shrink-0" />
-                                <span>{outlet.city}, {outlet.state || "India"}</span>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-4 px-5">
-                            {isSubActive && !isExpired ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 border border-emerald-200">
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                Active · {daysLeft}d left
-                              </span>
-                            ) : isExpired ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-[10px] font-bold text-red-700 border border-red-200">
-                                <AlertTriangle className="h-3 w-3" />
-                                Expired
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700 border border-amber-200">
-                                <Sparkles className="h-3 w-3" />
-                                Pending Activation
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-4 px-5">
-                            {sub?.currentPeriodEnd ? (
-                              <div className="flex items-center gap-1.5 text-xs text-slate-600 font-medium">
-                                <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                                <span>
-                                  {new Date(sub.currentPeriodEnd).toLocaleDateString("en-IN", {
-                                    day: "numeric",
-                                    month: "short",
-                                    year: "numeric"
-                                  })}
-                                </span>
-                              </div>
-                            ) : (
-                              <span className="text-[11px] text-slate-400 italic">Not activated</span>
-                            )}
-                          </td>
-                          <td className="py-4 px-5 text-right">
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                onClick={() => setSelectedOutletForRenew(outlet)}
-                                className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold transition-all cursor-pointer shadow-2xs ${
-                                  !isSubActive || isExpired
-                                    ? "bg-[#D3232A] text-white hover:bg-[#b01e23]"
-                                    : "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                                }`}
-                              >
-                                <CreditCard className="h-3.5 w-3.5" />
-                                {!isSubActive ? "Pay Subscription" : isExpired ? "Renew Subscription" : "Extend Plan"}
-                              </button>
-
-                              {!isSubActive && !isExpired && (
-                                <button
-                                  type="button"
-                                  title="Delete unpaid draft branch"
-                                  disabled={isDeletingOutlet}
-                                  onClick={async () => {
-                                    if (confirm(`Are you sure you want to delete the unpaid draft branch "${outlet.name}"?`)) {
-                                      try {
-                                        await deleteOutlet(outlet.id).unwrap();
-                                        await refreshBranches();
-                                        refetch();
-                                      } catch (err: any) {
-                                        alert(err?.data?.message || err?.message || "Failed to delete outlet");
-                                      }
-                                    }
-                                  }}
-                                  className="inline-flex items-center justify-center h-7 w-7 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-400 hover:text-[#D3232A] transition-colors cursor-pointer"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              )}
-
-                              {isActive ? (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 px-2">
-                                  <CheckCircle2 className="h-3.5 w-3.5" />
-                                  Active Branch
-                                </span>
-                              ) : isSubActive && !isExpired ? (
-                                <button
-                                  onClick={() => setActiveBranch(outlet)}
-                                  className="inline-flex items-center gap-1 rounded-xl bg-slate-100 hover:bg-[#D3232A] hover:text-white px-3 py-1.5 text-[11px] font-bold text-slate-700 transition-all cursor-pointer shadow-2xs"
-                                >
-                                  Switch To
-                                </button>
-                              ) : null}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
             )}
-          </div>
-        </div>
+            {filteredOutlets.length === 0 ? (
+              <p className="rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center text-sm text-slate-500">
+                {searchQuery ? "No outlet matches your search." : "You haven't added an outlet yet."}
+              </p>
+            ) : (
+              <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                {filteredOutlets.map((outlet: any) => {
+                  const sub = outlet.subscription;
+                  const ended = sub?.status === "EXPIRED" || (sub?.currentPeriodEnd && new Date(sub.currentPeriodEnd) < new Date());
+                  const running = sub?.status === "ACTIVE" && !ended;
+                  const daysLeft = calculateDaysRemaining(sub?.currentPeriodEnd);
+                  const endDate = sub?.currentPeriodEnd && new Date(sub.currentPeriodEnd).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+                  return (
+                    <li key={outlet.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
+                      <div className="min-w-0 flex-1 basis-60">
+                        <p className="font-semibold text-slate-900">
+                          {outlet.name}
+                          {activeBranch?.id === outlet.id && <span className="ml-2 text-sm font-normal text-slate-500">You are here</span>}
+                        </p>
+                        <p className="truncate text-sm text-slate-500">{[outlet.address, outlet.city].filter(Boolean).join(", ")}</p>
+                      </div>
+                      <div className="w-56 text-sm">
+                        <p className={`font-medium ${running ? "text-slate-900" : "text-red-700"}`}>
+                          {running ? (sub.planCode?.startsWith("COUPON_") ? "Free" : planLabel(sub.planCode)) : ended ? "Plan ended" : "Not paid yet"}
+                        </p>
+                        <p className={running && daysLeft <= 7 ? "text-amber-800" : "text-slate-500"}>
+                          {running ? `Until ${endDate}${daysLeft <= 30 ? `, ${daysLeft} day${daysLeft === 1 ? "" : "s"} left` : ""}` : ended ? `On ${endDate}. Locked until you renew.` : "Locked until you choose a plan."}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-end gap-2 sm:w-60">
+                        {!running && !ended && (
+                          <button
+                            type="button"
+                            disabled={isDeletingOutlet}
+                            onClick={async () => {
+                              if (!(await askConfirm({ title: `Delete ${outlet.name}?`, message: "This cannot be undone.", confirmLabel: "Delete outlet" }))) return;
+                              try {
+                                await deleteOutlet(outlet.id).unwrap();
+                                await refreshBranches();
+                                refetch();
+                              } catch {
+                                // The app-wide message already says what went wrong
+                              }
+                            }}
+                            className="h-10 rounded-xl px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50"
+                          >
+                            Delete
+                          </button>
+                        )}
+                        {running && activeBranch?.id !== outlet.id && (
+                          <button type="button" onClick={() => setActiveBranch(outlet)} className="h-10 rounded-xl px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100">
+                            Switch to this
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedOutletForRenew(outlet)}
+                          className={`h-10 rounded-xl px-4 text-sm font-semibold ${running ? "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50" : "bg-[#D3232A] text-white hover:bg-[#b01e23]"}`}
+                        >
+                          {running ? "Extend" : ended ? "Renew" : "Choose plan"}
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </>
+        )}
+      </div>
 
-        {/* Cashfree Payment & Renewal Modal */}
-        <SubscriptionRenewModal
-          isOpen={!!selectedOutletForRenew}
-          onClose={() => setSelectedOutletForRenew(null)}
-          outlet={selectedOutletForRenew}
-          onSuccess={() => {
-            refetch();
-            refreshBranches();
-          }}
-        />
-      </>
+      <SubscriptionRenewModal
+        isOpen={!!selectedOutletForRenew}
+        onClose={() => setSelectedOutletForRenew(null)}
+        outlet={selectedOutletForRenew}
+        onSuccess={() => {
+          refetch();
+          refreshBranches();
+        }}
+      />
+    </>
   );
 }

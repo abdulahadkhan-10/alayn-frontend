@@ -415,7 +415,7 @@ export default function ProfilePage() {
                     )}
                   </div>
                   {editMode ? (
-                    <input
+                    <input aria-label="Full Name"
                       type="text"
                       value={formData.name}
                       onChange={(e) =>
@@ -444,7 +444,7 @@ export default function ProfilePage() {
                     )}
                   </div>
                   {editMode ? (
-                    <input
+                    <input aria-label="Nick Name / Phone"
                       type="text"
                       value={formData.phoneNo}
                       onChange={(e) =>
@@ -641,7 +641,7 @@ export default function ProfilePage() {
                       Company / Supplier Business Name
                     </label>
                     {supplierEditMode ? (
-                      <input
+                      <input aria-label="Company / Supplier Business Name"
                         type="text"
                         value={supplierForm.name}
                         onChange={(e) => setSupplierForm({ ...supplierForm, name: e.target.value })}
@@ -662,7 +662,7 @@ export default function ProfilePage() {
                       Primary Contact Person
                     </label>
                     {supplierEditMode ? (
-                      <input
+                      <input aria-label="Primary Contact Person"
                         type="text"
                         value={supplierForm.contactPerson}
                         onChange={(e) => setSupplierForm({ ...supplierForm, contactPerson: e.target.value })}
@@ -683,7 +683,7 @@ export default function ProfilePage() {
                       Supply Category
                     </label>
                     {supplierEditMode ? (
-                      <input
+                      <input aria-label="Supply Category"
                         type="text"
                         value={supplierForm.category}
                         onChange={(e) => setSupplierForm({ ...supplierForm, category: e.target.value })}
@@ -704,7 +704,7 @@ export default function ProfilePage() {
                       GSTIN / Tax ID
                     </label>
                     {supplierEditMode ? (
-                      <input
+                      <input aria-label="GSTIN / Tax ID"
                         type="text"
                         value={supplierForm.gstNumber}
                         onChange={(e) => setSupplierForm({ ...supplierForm, gstNumber: e.target.value })}
@@ -724,7 +724,7 @@ export default function ProfilePage() {
                       Business Phone / WhatsApp
                     </label>
                     {supplierEditMode ? (
-                      <input
+                      <input aria-label="Business Phone / WhatsApp"
                         type="text"
                         value={supplierForm.phone}
                         onChange={(e) => setSupplierForm({ ...supplierForm, phone: e.target.value })}
@@ -745,7 +745,7 @@ export default function ProfilePage() {
                       Orders Contact Email
                     </label>
                     {supplierEditMode ? (
-                      <input
+                      <input aria-label="Orders Contact Email"
                         type="email"
                         value={supplierForm.email}
                         onChange={(e) => setSupplierForm({ ...supplierForm, email: e.target.value })}
@@ -766,7 +766,7 @@ export default function ProfilePage() {
                       Warehouse / Dispatch Address
                     </label>
                     {supplierEditMode ? (
-                      <textarea
+                      <textarea aria-label="Warehouse / Dispatch Address"
                         rows={2}
                         value={supplierForm.address}
                         onChange={(e) => setSupplierForm({ ...supplierForm, address: e.target.value })}
@@ -787,7 +787,7 @@ export default function ProfilePage() {
                       Delivery &amp; Payment Terms
                     </label>
                     {supplierEditMode ? (
-                      <input
+                      <input aria-label="Delivery &amp; Payment Terms"
                         type="text"
                         value={supplierForm.deliveryTerms}
                         onChange={(e) => setSupplierForm({ ...supplierForm, deliveryTerms: e.target.value })}
@@ -854,7 +854,7 @@ export default function ProfilePage() {
                         Current Password
                       </label>
                       <div className="relative">
-                        <input
+                        <input aria-label="Current Password"
                           type={showOldPw ? "text" : "password"}
                           required
                           value={pwForm.oldPassword}
@@ -884,7 +884,7 @@ export default function ProfilePage() {
                         New Password
                       </label>
                       <div className="relative">
-                        <input
+                        <input aria-label="New Password"
                           type={showNewPw ? "text" : "password"}
                           required
                           value={pwForm.newPassword}
@@ -914,7 +914,7 @@ export default function ProfilePage() {
                         Confirm Password
                       </label>
                       <div className="relative">
-                        <input
+                        <input aria-label="Confirm Password"
                           type={showConfirmPw ? "text" : "password"}
                           required
                           value={pwForm.confirmPassword}

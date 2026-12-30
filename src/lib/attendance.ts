@@ -1,3 +1,4 @@
+import { askConfirm } from "@/components/common/ConfirmDialog";
 // Shared helpers for attendance screens (staff Attendance Logs page and the shared kiosk terminal).
 
 type ApiError = { data?: { message?: string; error?: { code?: string; message?: string } }; message?: string };
@@ -27,7 +28,7 @@ export async function clockInWithConfirmation(
     return true;
   } catch (err) {
     if (getApiErrorCode(err) !== CLOCK_IN_CONFIRMATION_REQUIRED) throw err;
-    if (!window.confirm(getApiErrorMessage(err, "Clock in anyway?"))) return false;
+    if (!(await askConfirm({ title: "Clock in anyway?", message: getApiErrorMessage(err, ""), confirmLabel: "Clock in" }))) return false;
     await send(true);
     return true;
   }

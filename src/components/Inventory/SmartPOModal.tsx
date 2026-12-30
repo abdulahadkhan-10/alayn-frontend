@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { X, CheckCircle2, AlertTriangle, Package, IndianRupee, Loader2, ChevronDown } from "lucide-react";
+import { X, Loader2 } from "lucide-react";
 import { InventoryItemApi } from "@/redux/slices/inventoryApiSlice";
 import NumberInput from "@/components/ui/NumberInput";
 import {
@@ -10,18 +10,20 @@ import {
   SupplierApi,
 } from "@/redux/slices/procurementApiSlice";
 import { useRequestKeys } from "@/lib/useRequestKeys";
+import { apiErrorMessage } from "@/lib/apiError";
+import { formatRupees } from "@/lib/pricing";
 
 interface SmartPOItemLine {
   item: InventoryItemApi;
   suggestedQty: number;
   unitCostPaise: number;
+  /** Empty until the user picks one; supplierOf() fills in the default */
   selectedSupplierId: string;
 }
 
 interface Props {
   outletId: string;
   lowStockItems: InventoryItemApi[];
-  allItems?: InventoryItemApi[];
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -38,7 +40,6 @@ export default function SmartPOModal({
   // already went through are returned again instead of being created a second time
   const keyFor = useRequestKeys();
 
-  const [editingSupplierItemId, setEditingSupplierItemId] = useState<string | null>(null);
   const [lines, setLines] = useState<SmartPOItemLine[]>(() => {
     return lowStockItems.map((item) => {
       const current = item.currentStock || 0;
@@ -54,35 +55,20 @@ export default function SmartPOModal({
     });
   });
 
-  const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  // Auto-match supplier for item category
-  const getFilteredSuppliers = (itemCategory?: string): SupplierApi[] => {
-    if (!itemCategory || suppliers.length === 0) return suppliers;
-    const catLower = itemCategory.toLowerCase().trim();
-    const categoryMatches = suppliers.filter((s) => {
-      if (!s.category) return false;
-      const supCatLower = s.category.toLowerCase().trim();
-      return supCatLower === catLower || supCatLower.includes(catLower) || catLower.includes(supCatLower);
-    });
-    return categoryMatches.length > 0 ? categoryMatches : suppliers;
+  // Suppliers of the item's own outlet (a delivery goes to one outlet), its category first
+  const suppliersFor = (item: InventoryItemApi): SupplierApi[] => {
+    const local = suppliers.filter((s) => !s.outletId || !item.outletId || s.outletId === item.outletId);
+    const cat = item.category?.toLowerCase().trim();
+    const sells = (s: SupplierApi) => {
+      const c = s.category?.toLowerCase().trim();
+      return !!c && !!cat && (c.includes(cat) || cat.includes(c));
+    };
+    return [...local.filter(sells), ...local.filter((s) => !sells(s))];
   };
 
-  // Set default category-matched suppliers when suppliers load
-  React.useEffect(() => {
-    if (suppliers.length > 0) {
-      setLines((prev) =>
-        prev.map((l) => {
-          if (l.selectedSupplierId) return l;
-          const matched = getFilteredSuppliers(l.item.category);
-          return {
-            ...l,
-            selectedSupplierId: matched[0]?.id || suppliers[0].id,
-          };
-        })
-      );
-    }
-  }, [suppliers]);
+  const supplierOf = (line: SmartPOItemLine) => line.selectedSupplierId || suppliersFor(line.item)[0]?.id || "";
 
   const handleLineQtyChange = (itemId: string, qty: number) => {
     setLines((prev) =>
@@ -94,34 +80,26 @@ export default function SmartPOModal({
     setLines((prev) =>
       prev.map((l) => (l.item.id === itemId ? { ...l, selectedSupplierId: supId } : l))
     );
-    setEditingSupplierItemId(null);
   };
 
   const handleRemoveLine = (itemId: string) => {
     setLines((prev) => prev.filter((l) => l.item.id !== itemId));
   };
 
-  // Group lines by supplier
-  const groupedBySupplier = useMemo(() => {
-    const map: Record<string, SmartPOItemLine[]> = {};
-    lines.forEach((line) => {
-      const supId = line.selectedSupplierId || (suppliers[0]?.id ?? "default");
-      if (!map[supId]) map[supId] = [];
-      map[supId].push(line);
-    });
-    return map;
-  }, [lines, suppliers]);
+  const groupedBySupplier: Record<string, SmartPOItemLine[]> = {};
+  lines.forEach((line) => (groupedBySupplier[supplierOf(line)] ??= []).push(line));
 
   const totalEstimatedPaise = useMemo(() => {
     return lines.reduce((sum, line) => sum + line.suggestedQty * line.unitCostPaise, 0);
   }, [lines]);
 
   const handleGeneratePOs = async () => {
-    setFeedback(null);
+    setError(null);
     const supplierIds = Object.keys(groupedBySupplier);
-
-    if (supplierIds.length === 0 || lines.length === 0) {
-      setFeedback({ type: "error", message: "No items selected to order." });
+    if (supplierIds.length === 0) return;
+    const missing = lines.find((l) => !supplierOf(l));
+    if (missing) {
+      setError(`Choose a supplier for ${missing.item.name}, or remove it.`);
       return;
     }
 
@@ -137,209 +115,98 @@ export default function SmartPOModal({
         await createPO({ ...payload, clientRequestId: keyFor(payload) }).unwrap();
       }
 
-      setFeedback({
-        type: "success",
-        message: `Created ${supplierIds.length} restock purchase order${supplierIds.length > 1 ? "s" : ""}.`,
-      });
-
-      setTimeout(() => {
-        onSuccess();
-      }, 1000);
-    } catch (err: any) {
-      setFeedback({
-        type: "error",
-        message: err?.data?.message || err?.message || "Failed to create restock orders.",
-      });
+      onSuccess();
+    } catch (err) {
+      setError(apiErrorMessage(err, "Couldn't place the order. Please try again."));
     }
   };
+
+  const orderCount = Object.keys(groupedBySupplier).length;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="restock-items-title"
-      className="w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden"
+      className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
     >
-      {/* ── Header ── */}
-      <div className="flex items-center justify-between px-7 py-5 border-b border-slate-100">
+      <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-4 py-4 sm:px-6">
         <div>
-          <h2 id="restock-items-title" className="text-lg font-semibold text-slate-900 tracking-tight">
-            Restock Low Items
-          </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Review quantities and submit purchase orders to suppliers
-          </p>
+          <h2 id="restock-items-title" className="text-lg font-semibold tracking-tight text-slate-900">Order low items</h2>
+          <p className="mt-0.5 text-sm text-slate-500">Check the amounts and who you buy from. Each supplier gets their own order.</p>
         </div>
-        <button
-          onClick={onClose}
-          aria-label="Close modal"
-          className="h-8 w-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
-        >
+        <button onClick={onClose} aria-label="Close" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900">
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      {/* ── Body ── */}
-      <div className="px-7 pt-5 pb-6 max-h-[75vh] overflow-y-auto">
-
-        {/* Feedback banner */}
-        {feedback && (
-          <div
-            className={`mb-5 rounded-xl border p-4 text-sm flex items-start gap-3 ${
-              feedback.type === "success"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                : "border-red-200 bg-red-50 text-red-800"
-            }`}
-          >
-            {feedback.type === "success" ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
-            ) : (
-              <AlertTriangle className="h-4 w-4 shrink-0 text-red-600 mt-0.5" />
-            )}
-            <span className="font-medium">{feedback.message}</span>
-          </div>
-        )}
-
-        {/* Empty state */}
+      <div className="flex-1 overflow-y-auto">
+        {error && <p role="alert" className="m-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm font-medium text-red-800 sm:mx-6">{error}</p>}
         {lines.length === 0 ? (
-          <div className="py-16 px-4 text-center">
-            <Package className="h-9 w-9 mx-auto text-slate-200 mb-3" />
-            <p className="text-sm font-medium text-slate-600">All stock levels are healthy</p>
-            <p className="text-xs text-slate-400 mt-1">No items currently need restocking.</p>
-          </div>
+          <p className="px-4 py-16 text-center text-sm text-slate-600">Nothing left to order.</p>
         ) : (
-          <>
-            {/* Column headers */}
-            <div className="grid grid-cols-[1fr_auto_auto] gap-4 items-center pb-3 border-b border-slate-100 mb-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Item</span>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 text-right w-32">Supplier</span>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 text-right w-36">Order Qty</span>
-            </div>
-
-            {/* Line items */}
-            <div className="divide-y divide-slate-100">
-              {lines.map((line) => {
-                const assignedSup = suppliers.find((s) => s.id === line.selectedSupplierId);
-                const isChangingSupplier = editingSupplierItemId === line.item.id;
-                const itemSuppliers = getFilteredSuppliers(line.item.category);
-                const isOnline = assignedSup?.type === "ONLINE";
-
-                return (
-                  <div key={line.item.id} className="py-4 grid grid-cols-[1fr_auto_auto] gap-4 items-center">
-
-                    {/* Item info */}
-                    <div className="min-w-0">
-                      <p className="font-medium text-slate-900 text-sm leading-snug truncate">{line.item.name}</p>
-                      <p className="text-xs text-amber-600 font-medium mt-0.5">
-                        {line.item.currentStock} {line.item.unit} remaining
-                      </p>
-                    </div>
-
-                    {/* Supplier column */}
-                    <div className="w-36 flex flex-col items-end gap-1">
-                      {!isChangingSupplier ? (
-                        <>
-                          <span className="text-xs font-medium text-slate-700 text-right leading-snug truncate max-w-[130px]">
-                            {assignedSup?.name || "Default"}
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            <span className={`text-[10px] font-semibold tracking-wide ${isOnline ? "text-emerald-600" : "text-slate-400"}`}>
-                              {isOnline ? "Online" : "Offline"}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setEditingSupplierItemId(line.item.id)}
-                              className="text-[11px] text-slate-400 hover:text-slate-700 underline underline-offset-2 transition-colors"
-                            >
-                              Change
-                            </button>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="relative w-full">
-                          <select
-                            value={line.selectedSupplierId}
-                            onChange={(e) => handleLineSupplierChange(line.item.id, e.target.value)}
-                            className="w-full appearance-none rounded-lg border border-slate-300 text-xs px-2.5 py-1.5 pr-7 bg-white text-slate-900 font-medium focus:border-slate-600 focus:outline-none"
-                          >
-                            {itemSuppliers.map((s) => (
-                              <option key={s.id} value={s.id}>
-                                {s.name} · {s.type === "ONLINE" ? "Online" : "Offline"}
-                                {s.category ? ` · ${s.category}` : ""}
-                              </option>
-                            ))}
-                          </select>
-                          <ChevronDown className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 h-3 w-3 text-slate-400" />
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Qty + remove */}
-                    <div className="w-32 flex items-center justify-end gap-2">
-                      <div className="flex items-center gap-1 border border-slate-200 rounded-lg overflow-hidden bg-white">
-                        <NumberInput
-                          min={1}
-                          aria-label={`${line.item.name} quantity`}
-                          value={line.suggestedQty}
-                          onChange={(qty) => handleLineQtyChange(line.item.id, qty)}
-                          className="w-14 px-2 py-1.5 text-center text-sm font-semibold text-slate-900 focus:outline-none bg-transparent"
-                        />
-                        <span className="pr-2.5 text-xs text-slate-400 font-medium">{line.item.unit}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveLine(line.item.id)}
-                        className="h-7 w-7 flex items-center justify-center text-slate-300 hover:text-slate-600 rounded-md transition-colors"
-                        title="Remove"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-
+          <ul className="divide-y divide-slate-100">
+            {lines.map((line) => {
+              const choices = suppliersFor(line.item);
+              return (
+                <li key={line.item.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3.5 sm:px-6">
+                  <div className="min-w-0 flex-1 basis-full sm:basis-40">
+                    <p className="truncate text-sm font-semibold text-slate-900">{line.item.name}</p>
+                    <p className="text-xs text-slate-500">
+                      {line.item.currentStock || 0} {line.item.unit} left
+                      {outletId === "all" && line.item.outlet && ` · ${line.item.outlet.name}`}
+                    </p>
                   </div>
-                );
-              })}
-            </div>
-          </>
+                  <select
+                    aria-label={`Supplier for ${line.item.name}`}
+                    value={supplierOf(line)}
+                    onChange={(e) => handleLineSupplierChange(line.item.id, e.target.value)}
+                    className="h-10 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none sm:w-48 sm:flex-none"
+                  >
+                    {choices.length === 0 && <option value="">No supplier added</option>}
+                    {choices.map((s) => (
+                      <option key={s.id} value={s.id}>{s.name}</option>
+                    ))}
+                  </select>
+                  <div className="flex h-10 items-center rounded-lg border border-slate-300 bg-white pr-2.5 focus-within:border-slate-900">
+                    <NumberInput
+                      min={1}
+                      aria-label={`${line.item.name} quantity`}
+                      value={line.suggestedQty}
+                      onChange={(qty) => handleLineQtyChange(line.item.id, qty)}
+                      className="w-14 bg-transparent px-2 text-right text-sm font-semibold text-slate-900 focus:outline-none"
+                    />
+                    <span className="min-w-9 text-sm text-slate-500">{line.item.unit}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveLine(line.item.id)}
+                    aria-label={`Remove ${line.item.name}`}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         )}
+      </div>
 
-        {/* ── Estimated Total ── */}
-        <div className="mt-6 rounded-xl bg-slate-50 border border-slate-200 p-5 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Estimated Total</p>
-            <p className="text-2xl font-bold text-slate-900 flex items-center gap-1">
-              <IndianRupee className="h-5 w-5 text-slate-500" />
-              {(totalEstimatedPaise / 100).toLocaleString("en-IN", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
-            </p>
-          </div>
-          <div className="text-right">
-            <p className="text-2xl font-bold text-slate-900">{lines.length}</p>
-            <p className="text-xs text-slate-400 font-medium">{lines.length === 1 ? "item" : "items"} to order</p>
-          </div>
-        </div>
-
-        {/* ── Footer Actions ── */}
-        <div className="flex items-center justify-end gap-3 mt-5 pt-5 border-t border-slate-100">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors"
-          >
-            Cancel
-          </button>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 sm:px-6">
+        <p className="text-sm text-slate-600">
+          About <span className="ml-1 text-lg font-semibold tabular-nums text-slate-900">{formatRupees(totalEstimatedPaise / 100)}</span>
+        </p>
+        <div className="ml-auto flex items-center gap-2">
+          <button type="button" onClick={onClose} className="h-10 rounded-xl px-4 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
           <button
             type="button"
             onClick={handleGeneratePOs}
             disabled={isSubmitting || lines.length === 0}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#D3232A] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#b01e23] transition-colors disabled:opacity-50"
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#D3232A] px-5 text-sm font-semibold text-white hover:bg-[#b01e23] disabled:opacity-50"
           >
-            {isSubmitting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : null}
-            {isSubmitting ? "Placing Orders…" : "Place Restock Orders"}
+            {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            {orderCount > 1 ? `Create ${orderCount} orders` : "Create order"}
           </button>
         </div>
       </div>

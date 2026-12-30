@@ -1,5 +1,6 @@
 "use client";
 
+import { apiErrorMessage } from "@/lib/apiError";
 import React, { useState } from "react";
 import { X, Send, AlertTriangle, HelpCircle, ShieldAlert, Sparkles, Building2 } from "lucide-react";
 import { useCreateStaffQueryMutation } from "@/redux/slices/ticketApiSlice";
@@ -63,7 +64,7 @@ export default function RaiseQueryModal({ isOpen, onClose, userRole, activeOutle
       setCategory(CATEGORIES[0]);
       onClose();
     } catch (err: any) {
-      setErrorMsg(err?.data?.message || err?.message || "Failed to submit query. Please try again.");
+      setErrorMsg(apiErrorMessage(err, err?.message || "Failed to submit query. Please try again."));
     }
   };
 
@@ -84,7 +85,7 @@ export default function RaiseQueryModal({ isOpen, onClose, userRole, activeOutle
                 : "Your concern will be routed to your branch manager and business owner."}
             </p>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition-colors cursor-pointer"
           >
@@ -108,7 +109,7 @@ export default function RaiseQueryModal({ isOpen, onClose, userRole, activeOutle
                 <Building2 className="h-4 w-4 text-slate-400" />
                 Branch / Outlet Location
               </label>
-              <select
+              <select aria-label="Branch / Outlet Location"
                 value={selectedOutletId}
                 onChange={(e) => setSelectedOutletId(e.target.value)}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D3232A]/20 focus:border-[#D3232A] bg-white cursor-pointer"
@@ -128,7 +129,7 @@ export default function RaiseQueryModal({ isOpen, onClose, userRole, activeOutle
           {/* Category Selector */}
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">Category</label>
-            <select
+            <select aria-label="Category"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D3232A]/20 focus:border-[#D3232A] bg-white cursor-pointer"
@@ -179,7 +180,7 @@ export default function RaiseQueryModal({ isOpen, onClose, userRole, activeOutle
             <label className="block text-sm font-medium text-slate-700 mb-1">
               Details & Explanation
             </label>
-            <textarea
+            <textarea aria-label="Details & Explanation"
               rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}

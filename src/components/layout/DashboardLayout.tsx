@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Sidebar from "../Sidebar";
 import Header from "../Header";
 import AuthGuard from "../auth/AuthGuard";
+import ConfirmDialog from "../common/ConfirmDialog";
 import AppOrderAlerts from "../orders/AppOrderAlerts";
 import { useBranch } from "@/lib/BranchContext";
 import { useAppSelector } from "@/redux/store/hooks";
@@ -191,6 +192,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <AuthGuard allowOffline={pathname === "/pos"}>
       <DashboardLayoutContent>{children}</DashboardLayoutContent>
+      <ConfirmDialog />
     </AuthGuard>
   );
 }

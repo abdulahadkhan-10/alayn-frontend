@@ -72,7 +72,7 @@ const ownerNavItems: NavItem[] = [
   { name: "Kitchen Dispatch", icon: ChefHat, href: "/kitchen", category: "Service & Floor" },
   { name: "Table Management", icon: QrCode, href: "/tables", category: "Service & Floor" },
   { name: "Menu Manager", icon: UtensilsCrossed, href: "/menu", category: "Back-of-House" },
-  { name: "Smart Inventory", icon: Package, href: "/inventory", category: "Back-of-House" },
+  { name: "Inventory", icon: Package, href: "/inventory", category: "Back-of-House" },
   { name: "Waste Management", icon: Trash2, href: "/waste", category: "Back-of-House" },
   { name: "Workforce", icon: Users, href: "/workforce", category: "Team & Locations" },
   { name: "Location Manager", icon: Store, href: "/outlets", category: "Team & Locations" },

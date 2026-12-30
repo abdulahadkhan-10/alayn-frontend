@@ -1,14 +1,16 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { X, IndianRupee, Loader2, AlertTriangle, ChevronDown, Plus, Store, Trash2 } from "lucide-react";
+import { X, Loader2 } from "lucide-react";
 import { InventoryItemApi, useCreateItemMutation } from "@/redux/slices/inventoryApiSlice";
 import { SupplierItemApi } from "@/redux/slices/supplierApiSlice";
 import { useCreatePurchaseOrderMutation } from "@/redux/slices/procurementApiSlice";
 import type { MarketplaceSupplier } from "./SupplierMarketplaceSection";
 import { apiErrorMessage } from "@/lib/apiError";
 import { useRequestKeys } from "@/lib/useRequestKeys";
+import { formatRupees } from "@/lib/pricing";
 import QuantityInput from "./QuantityInput";
+import { sameProduct } from "./catalogMatch";
 
 interface Line {
   catalogItem: SupplierItemApi;
@@ -23,6 +25,8 @@ interface Props {
   catalogItems: SupplierItemApi[];
   initialQuantities?: Record<string, number>;
   inventoryItems: InventoryItemApi[];
+  /** The stock item being ordered, when it is already known (from Compare prices) */
+  linkedItemId?: string;
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -43,6 +47,7 @@ export default function MarketplacePOModal({
   catalogItems,
   initialQuantities,
   inventoryItems,
+  linkedItemId,
   onClose,
   onSuccess,
 }: Props) {
@@ -57,7 +62,7 @@ export default function MarketplacePOModal({
     catalogItems.map((catalogItem) => ({
       catalogItem,
       quantity: initialQuantities?.[catalogItem.id] || Number(catalogItem.minOrderQty) || 1,
-      inventoryItemId: inventoryItems.find((inv) => sameName(inv.name, catalogItem.name))?.id || "",
+      inventoryItemId: linkedItemId || inventoryItems.find((inv) => sameName(inv.name, catalogItem.name))?.id || "",
     }))
   );
 
@@ -90,7 +95,7 @@ export default function MarketplacePOModal({
       }).unwrap();
       updateLine(catalogItem.id, { inventoryItemId: res.id });
     } catch (err) {
-      setError(apiErrorMessage(err, `Couldn't add ${catalogItem.name} to your inventory.`));
+      setError(apiErrorMessage(err, `Couldn't add ${catalogItem.name} to your stock.`));
     } finally {
       setCreatingFor(null);
     }
@@ -106,7 +111,7 @@ export default function MarketplacePOModal({
     }
     for (const l of lines) {
       if (!l.inventoryItemId) {
-        setError(`Choose which of your inventory items "${l.catalogItem.name}" goes into, or create it.`);
+        setError(`Choose which of your stock items "${l.catalogItem.name}" adds to, or create it.`);
         return;
       }
       const min = Number(l.catalogItem.minOrderQty) || 0;
@@ -117,7 +122,7 @@ export default function MarketplacePOModal({
     }
     const linked = lines.map((l) => l.inventoryItemId);
     if (new Set(linked).size !== linked.length) {
-      setError("Two lines go into the same inventory item. Link each one to a different item.");
+      setError("Two lines add to the same stock item. Choose a different one for each.");
       return;
     }
 
@@ -133,7 +138,7 @@ export default function MarketplacePOModal({
       await createPO({ ...payload, clientRequestId: keyFor(payload) }).unwrap();
       onSuccess();
     } catch (err) {
-      setError(apiErrorMessage(err, "Failed to create order."));
+      setError(apiErrorMessage(err, "Couldn't create the order. Please try again."));
     }
   };
 
@@ -142,179 +147,119 @@ export default function MarketplacePOModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="marketplace-po-title"
-      className="w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[85vh]"
+      className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
     >
-      {/* Header */}
-      <div className="flex items-center justify-between px-7 py-5 border-b border-slate-100 bg-white shrink-0">
-        <div>
-          <h2 id="marketplace-po-title" className="text-lg font-semibold text-slate-900 tracking-tight">
-            Create Purchase Order
-          </h2>
-          <p className="text-xs text-slate-400 mt-0.5 flex items-center gap-1">
-            <Store className="h-3.5 w-3.5" /> {supplier.name} · Marketplace supplier
-          </p>
-        </div>
-        <button
-          onClick={onClose}
-          aria-label="Close modal"
-          className="h-8 w-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
-        >
+      <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-4 py-4 sm:px-6">
+        <h2 id="marketplace-po-title" className="text-lg font-semibold tracking-tight text-slate-900">Order from {supplier.name}</h2>
+        <button onClick={onClose} aria-label="Close" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900">
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-        <div className="flex-1 overflow-y-auto p-7 space-y-4">
+      <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        <div className="flex-1 overflow-y-auto">
           {isAllOutlets && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs font-medium text-amber-900 flex items-center gap-2.5">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-              Select a single branch at the top of the page. A purchase order is delivered to one branch.
-            </div>
+            <p className="mx-4 mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-950 sm:mx-6">
+              Choose one outlet at the top of the page first. An order is delivered to one outlet.
+            </p>
           )}
-
           {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs font-medium text-red-800 flex items-center gap-2.5">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
-              <span>{error}</span>
-            </div>
+            <p role="alert" className="mx-4 mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm font-medium text-red-800 sm:mx-6">{error}</p>
           )}
 
           {lines.length === 0 ? (
-            <div className="py-12 text-center border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
-              <p className="text-xs font-medium text-slate-500">No items left in this order</p>
-              <p className="text-[11px] text-slate-400 mt-1">Close this window and tick items on the supplier&apos;s card</p>
-            </div>
+            <p className="px-4 py-14 text-center text-sm text-slate-500">No items left in this order.</p>
           ) : (
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-400 text-[11px] font-semibold uppercase tracking-wider">
-                  <th className="pb-3 w-3/12">Supplier Item</th>
-                  <th className="pb-3 w-4/12">Goes Into Your Inventory Item</th>
-                  <th className="pb-3 text-center w-2/12">Quantity</th>
-                  <th className="pb-3 text-right w-2/12">Line Total</th>
-                  <th className="pb-3 w-1/12"></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {lines.map((line) => {
-                  const { catalogItem } = line;
-                  const linkedItem = inventoryItems.find((i) => i.id === line.inventoryItemId);
-                  const unitMismatch =
-                    linkedItem && linkedItem.unit.trim().toLowerCase() !== catalogItem.unit.trim().toLowerCase();
-                  const min = Number(catalogItem.minOrderQty) || 0;
-                  return (
-                    <tr key={catalogItem.id} className="align-top">
-                      <td className="py-3.5 pr-3">
-                        <p className="font-medium text-slate-900 text-sm leading-snug">{catalogItem.name}</p>
-                        <p className="text-[11px] text-slate-400">
-                          ₹{(catalogItem.pricePaise / 100).toFixed(2)} / {catalogItem.unit} · Min {min} {catalogItem.unit}
+            <ul className="divide-y divide-slate-100">
+              {lines.map((line) => {
+                const { catalogItem } = line;
+                const linkedItem = inventoryItems.find((i) => i.id === line.inventoryItemId);
+                const unitMismatch = linkedItem && linkedItem.unit.trim().toLowerCase() !== catalogItem.unit.trim().toLowerCase();
+                const min = Number(catalogItem.minOrderQty) || 0;
+                // Likely matches first. Not picked for them: "Peanut Butter" must not land in "Butter"
+                const likely = (i: InventoryItemApi) => sameProduct(i.name, catalogItem.name);
+                const options = [...inventoryItems.filter(likely), ...inventoryItems.filter((i) => !likely(i))];
+                return (
+                  <li key={catalogItem.id} className="px-4 py-4 sm:px-6">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <div className="min-w-0 flex-1 basis-full sm:basis-40">
+                        <p className="text-sm font-semibold text-slate-900">{catalogItem.name}</p>
+                        <p className="text-xs tabular-nums text-slate-500">
+                          {formatRupees(catalogItem.pricePaise / 100)} / {catalogItem.unit} · at least {min || 1} {catalogItem.unit}
                         </p>
-                      </td>
-                      <td className="py-3.5 pr-3">
-                        <div className="relative">
-                          <select
-                            value={line.inventoryItemId}
-                            onChange={(e) => updateLine(catalogItem.id, { inventoryItemId: e.target.value })}
-                            className={`w-full appearance-none rounded-xl border bg-white px-3 py-2 pr-8 text-xs font-medium text-slate-900 focus:border-slate-800 focus:outline-none shadow-xs ${
-                              line.inventoryItemId ? "border-slate-300" : "border-amber-300"
-                            }`}
-                          >
-                            <option value="">Choose an inventory item…</option>
-                            {inventoryItems.map((inv) => (
-                              <option key={inv.id} value={inv.id}>
-                                {inv.name} ({inv.currentStock || 0} {inv.unit} in stock)
-                              </option>
-                            ))}
-                          </select>
-                          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                        </div>
-                        {!line.inventoryItemId && (
-                          <button
-                            type="button"
-                            onClick={() => handleCreateInventoryItem(line)}
-                            disabled={creatingFor !== null || isAllOutlets}
-                            className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#D3232A] hover:underline disabled:opacity-50"
-                          >
-                            {creatingFor === catalogItem.id ? (
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : (
-                              <Plus className="h-3 w-3" />
-                            )}
-                            Create &quot;{catalogItem.name}&quot; ({catalogItem.unit}) in your inventory
-                          </button>
-                        )}
-                        {unitMismatch && (
-                          <p className="mt-1.5 text-[11px] font-medium text-amber-700">
-                            Your item is counted in {linkedItem.unit}, the supplier sells in {catalogItem.unit}.
-                          </p>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-2 text-center">
-                        <div className="inline-flex items-center gap-1 border border-slate-200 rounded-lg bg-white px-2 py-1">
-                          <QuantityInput
-                            value={line.quantity}
-                            min={min || 1}
-                            onChange={(quantity) => updateLine(catalogItem.id, { quantity })}
-                            aria-label={`${catalogItem.name} quantity in ${catalogItem.unit}`}
-                            className="w-14 text-center text-xs font-semibold text-slate-900 focus:outline-none"
-                          />
-                          <span className="text-[11px] text-slate-400 font-medium">{catalogItem.unit}</span>
-                        </div>
-                      </td>
-                      <td className="py-3.5 pl-3 text-right font-semibold text-slate-900 tabular-nums">
-                        ₹
-                        {((line.quantity * catalogItem.pricePaise) / 100).toLocaleString("en-IN", {
-                          minimumFractionDigits: 2,
-                        })}
-                      </td>
-                      <td className="py-3.5 pl-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() => removeLine(catalogItem.id)}
-                          className="h-7 w-7 inline-flex items-center justify-center text-slate-300 hover:text-rose-600 rounded-md transition-colors"
-                          title="Remove item"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                      </div>
+                      <div className="flex h-10 items-center rounded-lg border border-slate-300 bg-white pr-2.5 focus-within:border-slate-900">
+                        <QuantityInput
+                          value={line.quantity}
+                          min={min || 1}
+                          onChange={(quantity) => updateLine(catalogItem.id, { quantity })}
+                          aria-label={`${catalogItem.name} quantity in ${catalogItem.unit}`}
+                          className="w-14 bg-transparent px-2 text-right text-sm font-semibold text-slate-900 focus:outline-none"
+                        />
+                        <span className="min-w-9 text-sm text-slate-500">{catalogItem.unit}</span>
+                      </div>
+                      <span className="ml-auto min-w-20 text-right text-sm font-semibold tabular-nums text-slate-900">
+                        {formatRupees((line.quantity * catalogItem.pricePaise) / 100)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeLine(catalogItem.id)}
+                        aria-label={`Remove ${catalogItem.name}`}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                      <label htmlFor={`link-${catalogItem.id}`} className="text-sm text-slate-600">Adds to your stock of</label>
+                      <select
+                        id={`link-${catalogItem.id}`}
+                        value={line.inventoryItemId}
+                        onChange={(e) => updateLine(catalogItem.id, { inventoryItemId: e.target.value })}
+                        className={`h-10 min-w-0 flex-1 basis-48 rounded-lg border bg-white px-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none ${
+                          line.inventoryItemId ? "border-slate-300" : "border-amber-400"
+                        }`}
+                      >
+                        <option value="">Choose a stock item</option>
+                        {options.map((inv) => (
+                          <option key={inv.id} value={inv.id}>
+                            {inv.name} ({inv.currentStock || 0} {inv.unit} left)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {!line.inventoryItemId && (
+                      <button
+                        type="button"
+                        onClick={() => handleCreateInventoryItem(line)}
+                        disabled={creatingFor !== null || isAllOutlets}
+                        className="mt-1.5 inline-flex items-center gap-1.5 py-1 text-sm font-semibold text-[#D3232A] hover:underline disabled:opacity-50"
+                      >
+                        {creatingFor === catalogItem.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        Not in your stock? Add {catalogItem.name}
+                      </button>
+                    )}
+                    {unitMismatch && (
+                      <p className="mt-1.5 text-sm text-amber-800">
+                        You count this in {linkedItem.unit}, but the supplier sells it in {catalogItem.unit}.
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
 
-        {/* Footer */}
-        <div className="px-7 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-4 shrink-0">
-          <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block">Total Amount</span>
-            <span className="text-xl font-bold text-slate-900 flex items-center gap-0.5 mt-0.5">
-              <IndianRupee className="h-4 w-4 text-slate-500" />
-              {(totalPaise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting || lines.length === 0 || isAllOutlets}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#D3232A] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#b01e23] disabled:opacity-50 transition-colors shadow-xs"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Creating Order…
-                </>
-              ) : (
-                `Send Order to ${supplier.name}`
-              )}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 sm:px-6">
+          <p className="text-sm text-slate-600">
+            Total <span className="ml-1 text-lg font-semibold tabular-nums text-slate-900">{formatRupees(totalPaise / 100)}</span>
+          </p>
+          <div className="ml-auto flex items-center gap-2">
+            <button type="button" onClick={onClose} className="h-10 rounded-xl px-4 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+            <button type="submit" disabled={isSubmitting || lines.length === 0 || isAllOutlets} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#D3232A] px-5 text-sm font-semibold text-white hover:bg-[#b01e23] disabled:opacity-50">
+              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              Send order
             </button>
           </div>
         </div>

@@ -133,7 +133,7 @@ export default function ReportFilterBar({ params, onChange, options, outletMode,
       <QuickCompare params={params} onChange={onChange} />
       <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
         <Field label="Period">
-          <select
+          <select aria-label="Period"
             className={CONTROL}
             value={params.preset}
             onChange={(e) => {
@@ -153,7 +153,7 @@ export default function ReportFilterBar({ params, onChange, options, outletMode,
         </Field>
 
         <Field label="Compare with">
-          <select
+          <select aria-label="Compare with"
             className={CONTROL}
             value={params.compare}
             onChange={(e) => {
@@ -190,7 +190,7 @@ export default function ReportFilterBar({ params, onChange, options, outletMode,
         )}
         {outletMode === "single" && options && (
           <Field label="Outlet">
-            <select
+            <select aria-label="Outlet"
               className={CONTROL}
               value={outlets[0] ?? currentOutlet?.id ?? ""}
               onChange={(e) => set({ outlets: e.target.value === currentOutlet?.id ? undefined : [e.target.value] })}
@@ -249,7 +249,7 @@ export default function ReportFilterBar({ params, onChange, options, outletMode,
           )}
 
           <Field label="Days">
-            <select
+            <select aria-label="Days"
               className={CONTROL}
               value={dayMode}
               onChange={(e) => {
@@ -274,7 +274,7 @@ export default function ReportFilterBar({ params, onChange, options, outletMode,
           </Field>
 
           <Field label="Hours">
-            <select
+            <select aria-label="Hours"
               className={CONTROL}
               value={hourMode}
               onChange={(e) => {
@@ -303,7 +303,7 @@ export default function ReportFilterBar({ params, onChange, options, outletMode,
           </Field>
 
           <Field label="Group by">
-            <select className={CONTROL} value={params.granularity ?? ""} onChange={(e) => set({ granularity: (e.target.value || undefined) as ReportGranularity | undefined })}>
+            <select aria-label="Group by" className={CONTROL} value={params.granularity ?? ""} onChange={(e) => set({ granularity: (e.target.value || undefined) as ReportGranularity | undefined })}>
               {GROUPS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
             </select>
           </Field>

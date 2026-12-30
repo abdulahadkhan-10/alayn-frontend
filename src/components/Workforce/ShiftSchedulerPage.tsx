@@ -1,5 +1,8 @@
 "use client";
 
+import { askConfirm } from "@/components/common/ConfirmDialog";
+import LoadError from "@/components/common/LoadError";
+import { apiErrorMessage } from "@/lib/apiError";
 import { useTabsPill } from "@/lib/useTabsPill";
 import React, { useState, useMemo, useEffect } from "react";
 import PageHeader from "@/components/common/PageHeader";
@@ -15,6 +18,7 @@ import {
   useDeleteShiftMutation,
   useRequestSwapMutation,
   useUpdateSwapStatusMutation,
+  useRespondToSwapMutation,
 } from "@/redux/slices/shiftApiSlice";
 import {
   useGetEmployeesQuery,
@@ -41,41 +45,6 @@ import {
 import { useAppSelector } from "@/redux/store/hooks";
 import { useBranch } from "@/lib/BranchContext";
 
-const DEMO_SHIFTS = [
-  {
-    id: "shift-1",
-    name: "Morning Rush",
-    startTime: "08:00",
-    endTime: "16:00",
-    outlet: { id: "o1", name: "Spice & Dine - MG Road" },
-    assignments: [
-      { id: "a1", date: "2026-07-27T00:00:00.000Z", employee: { id: "demo-1", name: "Priya Verma", role: "STAFF" } },
-      { id: "a2", date: "2026-07-27T00:00:00.000Z", employee: { id: "demo-2", name: "Rahul Verma", role: "KITCHEN" } },
-      { id: "a3", date: "2026-07-27T00:00:00.000Z", employee: { id: "demo-3", name: "Chef (Spice & Dine)", role: "CHEF" } },
-    ],
-    swapRequests: [],
-  },
-  {
-    id: "shift-2",
-    name: "Evening Shift",
-    startTime: "16:00",
-    endTime: "00:00",
-    outlet: { id: "o2", name: "Ocean Breeze - Juhu Beach" },
-    assignments: [
-      { id: "a4", date: "2026-07-27T00:00:00.000Z", employee: { id: "demo-4", name: "Head Waiter (Mumbai)", role: "HEAD WAITER" } },
-    ],
-    swapRequests: [
-      {
-        id: "s1",
-        fromEmployeeId: "demo-4",
-        toEmployeeId: "demo-5",
-        shiftId: "shift-2",
-        date: "2026-07-27",
-        status: "REQUESTED",
-      },
-    ],
-  },
-];
 
 // Helper: Parse Date Key YYYY-MM-DD in local timezone
 function parseDateKey(dateInput: any): string {
@@ -132,8 +101,8 @@ export default function ShiftSchedulerPage() {
   const outletId = activeBranch?.id === "all" ? undefined : activeBranch?.id;
   const selectedOutlet = activeBranch?.id === "all" ? "ALL" : (activeBranch?.name || "ALL");
 
-  const { data: shiftApiData, isLoading: isShiftsLoading } = useGetShiftsQuery(outletId ? { outletId } : undefined);
-  const { data: empApiData, isLoading: isEmpLoading } = useGetEmployeesQuery(outletId ? { outletId } : undefined);
+  const { data: shiftApiData, isLoading: isShiftsLoading, isError: shiftsFailed, isFetching: isShiftsFetching, refetch: refetchShifts } = useGetShiftsQuery(outletId ? { outletId } : undefined);
+  const { data: empApiData, isLoading: isEmpLoading, isError: staffFailed, refetch: refetchStaff } = useGetEmployeesQuery(outletId ? { outletId } : undefined);
   const { data: leaveApiData } = useGetLeaveRequestsQuery(undefined);
   const { data: outletRostersData } = useGetOutletRostersQuery(undefined);
 
@@ -151,16 +120,11 @@ export default function ShiftSchedulerPage() {
   const [deleteShift, { isLoading: isDeletingShift }] = useDeleteShiftMutation();
   const [requestSwap, { isLoading: isSwapping }] = useRequestSwapMutation();
   const [updateSwapStatus, { isLoading: isUpdatingSwap }] = useUpdateSwapStatusMutation();
+  const [respondToSwap, { isLoading: isRespondingSwap }] = useRespondToSwapMutation();
   const [setWeeklyRoster, { isLoading: isSettingRoster }] = useSetWeeklyRosterMutation();
 
-  const shifts = shiftApiData?.data || (isShiftsLoading ? [] : DEMO_SHIFTS);
-  const employees = empApiData?.data || [
-    { id: "demo-1", name: "Priya Verma", role: "STAFF" },
-    { id: "demo-2", name: "Rahul Verma", role: "KITCHEN" },
-    { id: "demo-3", name: "Chef (Spice & Dine)", role: "CHEF" },
-    { id: "demo-4", name: "Head Waiter (Mumbai)", role: "HEAD WAITER" },
-    { id: "demo-5", name: "Order Captain (Mumbai)", role: "CAPTAIN" },
-  ];
+  const shifts = shiftApiData?.data || [];
+  const employees = empApiData?.data || [];
 
   const leaveRequests = leaveApiData?.data || [];
 
@@ -368,7 +332,8 @@ export default function ShiftSchedulerPage() {
 
     // 1. Map Leaves
     leaveRequests.forEach((leave: any) => {
-      if (leave.status === "REJECTED") return;
+      // Only approved leave takes someone off the schedule; a request is shown on the Leave page
+      if (leave.status !== "APPROVED") return;
       const start = new Date(leave.startDate);
       const end = new Date(leave.endDate);
 
@@ -449,6 +414,8 @@ export default function ShiftSchedulerPage() {
       .filter((swap: { status?: string }) => swap.status === "REQUESTED" || swap.status === "ACCEPTED");
   }, [shifts]);
 
+  const nameOfEmployee = (id?: string) => employees.find((e: any) => e.id === id)?.name || "Someone";
+
   // Open Weekly Roster Modal pre-filled for a specific employee
   const openRosterModalForEmployee = (empId?: string) => {
     const targetEmpId = empId || employees[0]?.id || "";
@@ -483,7 +450,7 @@ export default function ShiftSchedulerPage() {
       setFeedbackMsg("Weekly shift roster updated successfully!");
       setShowRosterModal(false);
     } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || "Failed to update weekly roster");
+      setFeedbackMsg(apiErrorMessage(err, "Failed to update weekly roster"));
     }
   };
 
@@ -495,7 +462,7 @@ export default function ShiftSchedulerPage() {
       setShowCreateShiftModal(false);
       setShiftForm({ name: "", startTime: "09:00", endTime: "17:00" });
     } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || "Failed to create shift");
+      setFeedbackMsg(apiErrorMessage(err, "Failed to create shift"));
     }
   };
 
@@ -541,8 +508,11 @@ export default function ShiftSchedulerPage() {
         replaceExisting: assignForm.replaceExisting,
       }).unwrap();
 
-      if (res?.data?.assignedCount === 0 && res?.data?.errors?.length > 0) {
-        setFeedbackMsg(`Conflict: ${res.data.errors[0]?.error}`);
+      const refused: { employeeId?: string; error?: string }[] = res?.data?.errors ?? [];
+      if (refused.length > 0) {
+        const nameOf = (id?: string) => employees.find((emp: any) => emp.id === id)?.name || "One person";
+        setFeedbackMsg(`${res?.data?.assignedCount ?? 0} assigned, ${refused.length} not assigned. ${refused.map((r) => `${nameOf(r.employeeId)}: ${r.error}`).join(" · ")}`);
+        if (res?.data?.assignedCount > 0) setShowAssignModal(false);
         return;
       }
 
@@ -553,7 +523,7 @@ export default function ShiftSchedulerPage() {
       setFeedbackMsg(`Successfully assigned shift to ${empLabel} for ${formatDateNice(assignForm.date)}!`);
       setShowAssignModal(false);
     } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || err?.message || "Failed to assign shift");
+      setFeedbackMsg(apiErrorMessage(err, err?.message || "Failed to assign shift"));
     }
   };
 
@@ -580,7 +550,7 @@ export default function ShiftSchedulerPage() {
       setFeedbackMsg(`Shift updated for ${editAssignmentData.employeeName} on ${formatDateNice(editAssignmentData.date)}.`);
       setShowEditAssignmentModal(false);
     } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || err?.message || "Failed to update shift");
+      setFeedbackMsg(apiErrorMessage(err, err?.message || "Failed to update shift"));
     }
   };
 
@@ -596,7 +566,7 @@ export default function ShiftSchedulerPage() {
       setFeedbackMsg(`Shift unassigned for ${editAssignmentData.employeeName} on ${formatDateNice(editAssignmentData.date)}.`);
       setShowEditAssignmentModal(false);
     } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || err?.message || "Failed to remove shift");
+      setFeedbackMsg(apiErrorMessage(err, err?.message || "Failed to remove shift"));
     }
   };
 
@@ -612,17 +582,17 @@ export default function ShiftSchedulerPage() {
       setFeedbackMsg("Shift template updated successfully!");
       setShowEditTemplateModal(false);
     } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || "Failed to update shift template");
+      setFeedbackMsg(apiErrorMessage(err, "Failed to update shift template"));
     }
   };
 
   const handleDeleteTemplate = async (shiftId: string, shiftName: string) => {
-    if (!confirm(`Are you sure you want to delete shift template "${shiftName}"?`)) return;
+    if (!(await askConfirm({ title: `Delete the ${shiftName} shift?`, message: "Staff planned on it lose that shift.", confirmLabel: "Delete shift" }))) return;
     try {
       await deleteShift(shiftId).unwrap();
       setFeedbackMsg(`Shift template "${shiftName}" deleted.`);
     } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || "Failed to delete shift template");
+      setFeedbackMsg(apiErrorMessage(err, "Failed to delete shift template"));
     }
   };
 
@@ -630,10 +600,24 @@ export default function ShiftSchedulerPage() {
     e.preventDefault();
     try {
       await requestSwap(swapForm).unwrap();
-      setFeedbackMsg("Swap request submitted successfully!");
+      setFeedbackMsg("Sent. Your colleague has to accept it, then a manager approves.");
       setShowSwapModal(false);
     } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || "Failed to request shift swap");
+      setFeedbackMsg(apiErrorMessage(err, "Failed to request shift swap"));
+    }
+  };
+
+  const openSwapModal = () => {
+    setSwapForm({ fromEmployeeId: isManagerOrOwner ? "" : currentEmployee?.id || "", toEmployeeId: "", shiftId: "", date: parseDateKey(new Date()) });
+    setShowSwapModal(true);
+  };
+
+  const handleSwapAnswer = async (swapId: string, accept: boolean) => {
+    try {
+      await respondToSwap({ swapId, accept }).unwrap();
+      setFeedbackMsg(accept ? "You accepted the shift. A manager still has to approve it." : "You declined the shift.");
+    } catch (err) {
+      setFeedbackMsg(apiErrorMessage(err, "Couldn't save your answer"));
     }
   };
 
@@ -642,16 +626,21 @@ export default function ShiftSchedulerPage() {
       await updateSwapStatus({ swapId, status }).unwrap();
       setFeedbackMsg(`Swap request ${status.toLowerCase()}!`);
     } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || `Failed to update swap status`);
+      setFeedbackMsg(apiErrorMessage(err, `Failed to update swap status`));
     }
   };
 
-  if (isShiftsLoading || isEmpLoading) {
+  const loadFailed = (shiftsFailed && !shiftApiData) || (staffFailed && !empApiData);
+  if (isShiftsLoading || isEmpLoading || loadFailed) {
     return (
       <>
         <div className="space-y-4">
           <WorkforceHeaderNav />
-          <WorkforceSkeleton />
+          {loadFailed ? (
+            <LoadError what="the schedule" onRetry={() => { refetchShifts(); refetchStaff(); }} busy={isShiftsFetching} />
+          ) : (
+            <WorkforceSkeleton />
+          )}
         </div>
       </>
     );
@@ -697,7 +686,7 @@ export default function ShiftSchedulerPage() {
         {feedbackMsg && (
           <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 text-emerald-900 px-3.5 py-2.5 rounded-lg text-xs">
             <span className="font-medium">{feedbackMsg}</span>
-            <button onClick={() => setFeedbackMsg(null)} className="cursor-pointer">
+            <button aria-label="Close" onClick={() => setFeedbackMsg(null)} className="cursor-pointer">
               <X className="h-4 w-4 text-emerald-700" />
             </button>
           </div>
@@ -716,7 +705,7 @@ export default function ShiftSchedulerPage() {
               {/* Date Navigation */}
               {activeTab === "roster" && (
                 <div className="flex items-center gap-1">
-                  <button
+                  <button aria-label="Previous"
                     onClick={() => {
                       const prev = new Date(selectedMonthDate);
                       prev.setDate(prev.getDate() - (viewRange === "7" ? 7 : viewRange === "14" ? 14 : 30));
@@ -729,7 +718,7 @@ export default function ShiftSchedulerPage() {
                   <span className="font-semibold text-slate-900 min-w-[110px] text-center text-xs">
                     {columns[0]?.monthName} {columns[0]?.dayNum} – {columns[columns.length - 1]?.monthName} {columns[columns.length - 1]?.dayNum}
                   </span>
-                  <button
+                  <button aria-label="Next"
                     onClick={() => {
                       const next = new Date(selectedMonthDate);
                       next.setDate(next.getDate() + (viewRange === "7" ? 7 : viewRange === "14" ? 14 : 30));
@@ -815,7 +804,7 @@ export default function ShiftSchedulerPage() {
               <div className="flex items-center gap-2">
                 <div className="relative">
                   <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2 top-1.5" />
-                  <input
+                  <input aria-label="Search staff"
                     type="text"
                     placeholder="Search staff..."
                     value={searchQuery}
@@ -1055,7 +1044,7 @@ export default function ShiftSchedulerPage() {
 
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-1.5">
-                    <select
+                    <select aria-label="Staff per page"
                       value={matrixPageSize}
                       onChange={(e) => {
                         const val = e.target.value === "ALL" ? "ALL" : Number(e.target.value);
@@ -1073,7 +1062,7 @@ export default function ShiftSchedulerPage() {
 
                   {matrixPageSize !== "ALL" && totalMatrixPages > 1 && (
                     <div className="flex items-center gap-1">
-                      <button
+                      <button aria-label="Previous"
                         onClick={() => setMatrixPage((p) => Math.max(1, p - 1))}
                         disabled={safeMatrixPage === 1}
                         className="rounded border border-slate-200 bg-white p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors cursor-pointer"
@@ -1083,7 +1072,7 @@ export default function ShiftSchedulerPage() {
                       <span className="px-1.5 font-medium">
                         {safeMatrixPage} / {totalMatrixPages}
                       </span>
-                      <button
+                      <button aria-label="Next"
                         onClick={() => setMatrixPage((p) => Math.min(totalMatrixPages, p + 1))}
                         disabled={safeMatrixPage >= totalMatrixPages}
                         className="rounded border border-slate-200 bg-white p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors cursor-pointer"
@@ -1187,6 +1176,15 @@ export default function ShiftSchedulerPage() {
                 {allSwapRequests.length} pending
               </span>
             </h2>
+            {(isManagerOrOwner || currentEmployee) && (
+              <button
+                type="button"
+                onClick={openSwapModal}
+                className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                {isManagerOrOwner ? "Swap a shift" : "Offer my shift"}
+              </button>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -1200,13 +1198,32 @@ export default function ShiftSchedulerPage() {
                 >
                   <div className="space-y-0.5">
                     <div className="font-medium text-slate-900">
-                      Swap Request #{swap.id.slice(0, 6)} ·{" "}
-                      {swap.status === "ACCEPTED" ? "Accepted by colleague — needs approval" : "Waiting for colleague to accept"}
+                      {nameOfEmployee(swap.fromEmployeeId)} → {nameOfEmployee(swap.toEmployeeId)}
                     </div>
-                    <p className="text-slate-500">Requested date: {formatDateNice(swap.date)}</p>
+                    <p className="text-slate-500">
+                      {shifts.find((s: any) => s.id === swap.shiftId)?.name || "Shift"}, {formatDateNice(swap.date)}. {swap.status === "ACCEPTED" ? "Accepted, needs a manager's approval" : `Waiting for ${nameOfEmployee(swap.toEmployeeId)} to accept`}
+                    </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  {swap.status === "REQUESTED" && !!currentEmployee && swap.toEmployeeId === currentEmployee.id && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleSwapAnswer(swap.id, false)}
+                        disabled={isRespondingSwap}
+                        className="h-9 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                      >
+                        Decline
+                      </button>
+                      <button
+                        onClick={() => handleSwapAnswer(swap.id, true)}
+                        disabled={isRespondingSwap}
+                        className="h-9 rounded-md bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800"
+                      >
+                        Take the shift
+                      </button>
+                    </div>
+                  )}
+                  {isManagerOrOwner && <div className="flex items-center gap-2">
                     <button
                       onClick={() => handleSwapAction(swap.id, "REJECTED")}
                       disabled={isUpdatingSwap}
@@ -1224,7 +1241,7 @@ export default function ShiftSchedulerPage() {
                         Approve
                       </button>
                     )}
-                  </div>
+                  </div>}
                 </div>
               ))
             )}
@@ -1237,7 +1254,7 @@ export default function ShiftSchedulerPage() {
             <div className="w-full max-w-md bg-white rounded-xl shadow-xl border border-slate-200 flex flex-col max-h-[85vh] my-auto overflow-hidden">
               <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 bg-white rounded-t-xl shrink-0">
                 <h3 className="text-base font-semibold text-slate-900">Create shift</h3>
-                <button onClick={() => setShowCreateShiftModal(false)} className="cursor-pointer">
+                <button aria-label="Close" onClick={() => setShowCreateShiftModal(false)} className="cursor-pointer">
                   <X className="h-4 w-4 text-slate-400 hover:text-slate-600" />
                 </button>
               </div>
@@ -1247,7 +1264,7 @@ export default function ShiftSchedulerPage() {
                     <label className="block font-medium text-slate-700 mb-1">
                       Shift name
                     </label>
-                    <input
+                    <input aria-label="Shift name"
                       type="text"
                       required
                       placeholder="Morning Shift"
@@ -1315,7 +1332,7 @@ export default function ShiftSchedulerPage() {
                     {formatDateNice(assignForm.date)}
                   </p>
                 </div>
-                <button onClick={() => setShowAssignModal(false)} className="cursor-pointer">
+                <button aria-label="Close" onClick={() => setShowAssignModal(false)} className="cursor-pointer">
                   <X className="h-4 w-4 text-slate-400 hover:text-slate-600" />
                 </button>
               </div>
@@ -1530,7 +1547,7 @@ export default function ShiftSchedulerPage() {
                     {formatDateNice(editAssignmentData.date)} • {editAssignmentData.employeeRole}
                   </p>
                 </div>
-                <button
+                <button aria-label="Close"
                   type="button"
                   onClick={() => setShowEditAssignmentModal(false)}
                   className="cursor-pointer text-slate-400 hover:text-slate-600"
@@ -1707,7 +1724,7 @@ export default function ShiftSchedulerPage() {
             <div className="w-full max-w-md bg-white rounded-xl shadow-xl border border-slate-200 flex flex-col max-h-[85vh] my-auto overflow-hidden">
               <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 bg-white rounded-t-xl shrink-0">
                 <h3 className="text-base font-semibold text-slate-900">Edit Shift Template</h3>
-                <button
+                <button aria-label="Close"
                   type="button"
                   onClick={() => setShowEditTemplateModal(false)}
                   className="cursor-pointer text-slate-400 hover:text-slate-600"
@@ -1719,7 +1736,7 @@ export default function ShiftSchedulerPage() {
                 <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
                   <div>
                     <label className="block font-medium text-slate-700 mb-1">Shift name</label>
-                    <input
+                    <input aria-label="Shift name"
                       type="text"
                       required
                       value={editTemplateForm.name}
@@ -1773,17 +1790,18 @@ export default function ShiftSchedulerPage() {
             <div className="w-full max-w-md bg-white rounded-xl shadow-xl border border-slate-200 flex flex-col max-h-[85vh] my-auto overflow-hidden text-xs">
               <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 bg-white rounded-t-xl shrink-0">
                 <h3 className="text-base font-semibold text-slate-900">Request shift swap</h3>
-                <button onClick={() => setShowSwapModal(false)} className="cursor-pointer">
+                <button aria-label="Close" onClick={() => setShowSwapModal(false)} className="cursor-pointer">
                   <X className="h-4 w-4 text-slate-400 hover:text-slate-600" />
                 </button>
               </div>
               <form onSubmit={handleSwapSubmit} className="flex flex-col flex-1 overflow-hidden">
                 <div className="flex-1 overflow-y-auto p-5 space-y-3">
                   <div>
-                    <label className="block font-medium text-slate-700 mb-1">From employee</label>
-                    <select
+                    <label className="block font-medium text-slate-700 mb-1">Who gives up the shift</label>
+                    <select aria-label="Who gives up the shift"
                       required
                       value={swapForm.fromEmployeeId}
+                      disabled={!isManagerOrOwner}
                       onChange={(e) => setSwapForm({ ...swapForm, fromEmployeeId: e.target.value })}
                       className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#D3232A]"
                     >
@@ -1794,22 +1812,22 @@ export default function ShiftSchedulerPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block font-medium text-slate-700 mb-1">To employee</label>
-                    <select
+                    <label className="block font-medium text-slate-700 mb-1">Who takes it</label>
+                    <select aria-label="Who takes it"
                       required
                       value={swapForm.toEmployeeId}
                       onChange={(e) => setSwapForm({ ...swapForm, toEmployeeId: e.target.value })}
                       className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#D3232A]"
                     >
                       <option value="">-- Select replacement --</option>
-                      {employees.map((e: any) => (
+                      {employees.filter((e: any) => e.id !== swapForm.fromEmployeeId).map((e: any) => (
                         <option key={e.id} value={e.id}>{e.name}</option>
                       ))}
                     </select>
                   </div>
                   <div>
                     <label className="block font-medium text-slate-700 mb-1">Shift</label>
-                    <select
+                    <select aria-label="Shift"
                       required
                       value={swapForm.shiftId}
                       onChange={(e) => setSwapForm({ ...swapForm, shiftId: e.target.value })}
@@ -1823,7 +1841,7 @@ export default function ShiftSchedulerPage() {
                   </div>
                   <div>
                     <label className="block font-medium text-slate-700 mb-1">Date</label>
-                    <input
+                    <input aria-label="Date"
                       type="date"
                       required
                       value={swapForm.date}
@@ -1862,7 +1880,7 @@ export default function ShiftSchedulerPage() {
                   <h3 className="text-base font-semibold text-slate-900">Weekly roster</h3>
                   <p className="text-slate-500 text-[11px]">This schedule repeats every week until changed.</p>
                 </div>
-                <button onClick={() => setShowRosterModal(false)} className="cursor-pointer">
+                <button aria-label="Close" onClick={() => setShowRosterModal(false)} className="cursor-pointer">
                   <X className="h-4 w-4 text-slate-400 hover:text-slate-600" />
                 </button>
               </div>
@@ -1870,7 +1888,7 @@ export default function ShiftSchedulerPage() {
                 <div className="flex-1 overflow-y-auto p-5 space-y-3.5">
                   <div>
                     <label className="block font-medium text-slate-700 mb-1">Employee</label>
-                    <select
+                    <select aria-label="Employee"
                       required
                       value={rosterEmployeeId}
                       onChange={(e) => setRosterEmployeeId(e.target.value)}
@@ -1885,7 +1903,7 @@ export default function ShiftSchedulerPage() {
 
                   <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5">
                     <span className="font-medium text-slate-800 block">Apply the same shift to all days</span>
-                    <select
+                    <select aria-label="Shift for every day"
                       value={applyToAllShiftId}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -1922,7 +1940,7 @@ export default function ShiftSchedulerPage() {
                           {isClosed ? (
                             <span className="text-slate-400 italic">Outlet closed</span>
                           ) : (
-                            <select
+                            <select aria-label={day}
                               value={weeklySchedule[day] || ""}
                               onChange={(e) => setWeeklySchedule({ ...weeklySchedule, [day]: e.target.value })}
                               className="px-2.5 py-1 border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-1 focus:ring-[#D3232A]"

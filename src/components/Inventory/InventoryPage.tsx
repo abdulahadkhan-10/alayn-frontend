@@ -4,43 +4,25 @@ import { useTabsPill } from "@/lib/useTabsPill";
 import { useState, useMemo } from "react";
 import Link from "next/link";
 
-import {
-  Package,
-  Search,
-  Plus,
-  AlertTriangle,
-  RotateCcw,
-  IndianRupee,
-  Building2,
-  Loader2,
-  RefreshCw,
-  Zap,
-  Truck,
-  Trash2,
-  Filter,
-  ClipboardCheck,
-} from "lucide-react";
+import { Plus, Search } from "lucide-react";
 
 import Skeleton from "react-loading-skeleton";
 import PageHeader from "@/components/common/PageHeader";
 import { useBranch } from "@/lib/BranchContext";
-import {
-  useGetItemsQuery,
-  useGetLowStockAlertsQuery,
-  InventoryItemApi,
-} from "@/redux/slices/inventoryApiSlice";
+import { useGetItemsQuery, InventoryItemApi } from "@/redux/slices/inventoryApiSlice";
+import type { ComparisonOption } from "@/redux/slices/supplierApiSlice";
 
 import InventoryNavTabs   from "./InventoryNavTabs";
-import InventoryStatCard  from "./InventoryStatCard";
 import InventoryItemTable from "./InventoryItemTable";
 import AddItemModal       from "./AddItemModal";
 import AdjustStockModal   from "./AdjustStockModal";
 import SmartPOModal       from "./SmartPOModal";
 import CompareSuppliersModal from "./CompareSuppliersModal";
+import MarketplacePOModal from "./MarketplacePOModal";
 import { TModal }         from "@/components/ui/TModal";
 
 export default function InventoryPage() {
-  const { activeBranch, branches, setActiveBranch, loading: branchLoading } = useBranch();
+  const { activeBranch, loading: branchLoading } = useBranch();
 
   // Production RTK Query hooks
   const {
@@ -55,8 +37,10 @@ export default function InventoryPage() {
   const [statusFilter, setStatusFilter] = useState<"ALL" | "LOW_STOCK">("ALL");
 
   const [showAdd, setShowAdd] = useState(false);
-  const [adjustTarget, setAdjustTarget] = useState<any | null>(null);
+  const [adjustTarget, setAdjustTarget] = useState<InventoryItemApi | null>(null);
   const [compareTarget, setCompareTarget] = useState<InventoryItemApi | null>(null);
+  // The supplier product picked in Compare prices, and the stock item it is for
+  const [ordering, setOrdering] = useState<{ item: InventoryItemApi; option: ComparisonOption } | null>(null);
   const [showSmartPO, setShowSmartPO] = useState(false);
 
   const items: InventoryItemApi[] = useMemo(() => {
@@ -97,108 +81,90 @@ export default function InventoryPage() {
       <div className="flex flex-col min-h-full gap-6 max-w-[1500px] mx-auto pb-10">
         <PageHeader
           title="Inventory"
-          subtitle="Stock levels, low-stock alerts and stock counts"
+          subtitle="What you have in stock and what is running low"
           actions={
-          <>
-          <Link
-            href="/inventory/count"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs sm:text-sm font-bold text-slate-800 hover:bg-slate-50 transition-colors shadow-2xs"
-          >
-            <ClipboardCheck className="h-4 w-4" /> Count stock
-          </Link>
-          <button
-            id="add-inventory-item-btn"
-            onClick={() => setShowAdd(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D3232A] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-[#b01e23] transition-colors shadow-xs"
-          >
-            <Plus className="h-4 w-4" /> Add Item
-          </button>
-          </>
+            <>
+              <Link
+                href="/inventory/count"
+                className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition-colors"
+              >
+                Count stock
+              </Link>
+              <button
+                id="add-inventory-item-btn"
+                onClick={() => setShowAdd(true)}
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#D3232A] px-4 text-sm font-semibold text-white hover:bg-[#b01e23] transition-colors"
+              >
+                <Plus className="h-4 w-4" /> Add item
+              </button>
+            </>
           }
         />
 
         <InventoryNavTabs />
 
-        {/* Search & Simple Filters Row */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          {/* Search Box */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-400 pointer-events-none" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               id="inventory-search"
-              type="text"
-              placeholder="Search inventory..."
+              type="search"
+              aria-label="Search stock"
+              placeholder="Search stock"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 py-2 text-xs sm:text-sm focus:border-slate-900 focus:outline-none transition-all font-medium"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm focus:border-slate-900 focus:outline-none"
             />
           </div>
 
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-            {/* Status Filter: All / Low Stock */}
-            <div ref={statusBarRef} role="group" aria-label="Stock level" className="relative flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+          <div className="flex flex-wrap items-center gap-2">
+            <div ref={statusBarRef} role="group" aria-label="Stock level" className="relative flex rounded-xl bg-slate-100 p-1">
               <span className="t-tabs-pill shadow-2xs" aria-hidden="true" />
-              <button
-                type="button"
-                aria-pressed={statusFilter === "ALL"}
-                onClick={() => setStatusFilter("ALL")}
-                className={`relative z-[1] px-3 py-1 text-xs font-bold rounded-lg transition-colors ${
-                  statusFilter === "ALL" ? "text-slate-900" : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                All
-              </button>
-              <button
-                type="button"
-                aria-pressed={statusFilter === "LOW_STOCK"}
-                onClick={() => setStatusFilter("LOW_STOCK")}
-                className={`relative z-[1] px-3 py-1 text-xs font-bold rounded-lg transition-colors ${
-                  statusFilter === "LOW_STOCK" ? "text-amber-700" : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Low Stock ({lowStockCount})
-              </button>
-            </div>
-
-            {/* Category Filter Dropdown */}
-            <select
-              id="inventory-category-filter"
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:border-slate-900 focus:outline-none bg-white font-semibold text-slate-800 cursor-pointer"
-            >
-              {categories.map((c) => (
-                <option key={c} value={c}>
-                  {c === "All" ? "All Categories" : c}
-                </option>
+              {([["ALL", "All"], ["LOW_STOCK", `Running low (${lowStockCount})`]] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={statusFilter === key}
+                  onClick={() => setStatusFilter(key)}
+                  className={`relative z-[1] h-8 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition-colors ${
+                    statusFilter === key ? "text-slate-900" : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {label}
+                </button>
               ))}
-            </select>
+            </div>
+            {categories.length > 2 && (
+              <select
+                id="inventory-category-filter"
+                aria-label="Category"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-slate-900 focus:outline-none"
+              >
+                {categories.map((c) => (
+                  <option key={c} value={c}>
+                    {c === "All" ? "All categories" : c}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
         </div>
 
-        {/* Compact Actionable Low Stock Alert */}
         {lowStockCount > 0 && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs sm:text-sm text-amber-950 flex items-center justify-between gap-3 shadow-2xs">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
-              <p className="font-bold">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 py-2 pl-4 pr-2 text-sm text-amber-950">
+            <p>
+              <span className="font-semibold">
                 {lowStockCount} {lowStockCount === 1 ? "item is" : "items are"} running low
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setStatusFilter("LOW_STOCK")}
-                className="text-xs text-amber-900 font-bold underline hover:text-amber-950 whitespace-nowrap"
-              >
-                View items
-              </button>
-              <button
-                onClick={() => setShowSmartPO(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-amber-700 transition-colors shadow-2xs"
-              >
-                <Zap className="h-3.5 w-3.5 fill-current" /> Restock
-              </button>
-            </div>
+              </span>
+            </p>
+            <button
+              onClick={() => setShowSmartPO(true)}
+              className="h-9 shrink-0 rounded-lg bg-slate-900 px-3.5 text-xs font-semibold text-white hover:bg-slate-700 transition-colors"
+            >
+              Order more
+            </button>
           </div>
         )}
 
@@ -210,23 +176,20 @@ export default function InventoryPage() {
               <Skeleton count={6} height={42} borderRadius={8} className="mb-2" />
             </div>
           ) : isItemsError ? (
-            <div className="flex flex-col items-center justify-center gap-2 py-12">
-              <AlertTriangle className="h-7 w-7 text-amber-500" />
-              <p className="text-sm font-bold text-slate-700">Unable to load inventory from server</p>
-              <button
-                onClick={() => refetch()}
-                className="text-xs text-[#D3232A] underline font-bold hover:text-[#b01e23]"
-              >
-                Try Again
+            <div className="px-4 py-14 text-center">
+              <p className="text-sm font-semibold text-slate-800">Couldn&apos;t load your stock</p>
+              <button onClick={() => refetch()} className="mt-2 text-sm font-semibold text-[#D3232A] hover:underline">
+                Try again
               </button>
             </div>
           ) : (
             <InventoryItemTable
-              items={filteredItems as any}
+              items={filteredItems}
               onAdjust={setAdjustTarget}
-              onCompareSuppliers={(item) => setCompareTarget(item as any)}
-              canManage={true}
+              onCompareSuppliers={setCompareTarget}
               isAllOutlets={activeBranch?.id === "all"}
+              hasItems={items.length > 0}
+              onAdd={() => setShowAdd(true)}
               onClearFilters={() => {
                 setSearch("");
                 setCategoryFilter("All");
@@ -237,16 +200,29 @@ export default function InventoryPage() {
         </div>
       </div>
 
-      {/* Compare Suppliers Modal */}
       <CompareSuppliersModal
-        isOpen={!!compareTarget}
-        onClose={() => setCompareTarget(null)}
         item={compareTarget}
-        onSelectSupplierForPO={() => {
+        onClose={() => setCompareTarget(null)}
+        onOrder={(option) => {
+          if (compareTarget) setOrdering({ item: compareTarget, option });
           setCompareTarget(null);
-          setShowSmartPO(true);
         }}
       />
+
+      {/* Order the product picked in Compare prices */}
+      <TModal open={!!ordering && !!activeBranch} onClose={() => setOrdering(null)} className={OVERLAY_CLASS}>
+        {ordering && activeBranch && (
+          <MarketplacePOModal
+            outletId={activeBranch.id}
+            supplier={{ id: ordering.option.supplierId, name: ordering.option.supplierName }}
+            catalogItems={[ordering.option]}
+            inventoryItems={items}
+            linkedItemId={ordering.item.id}
+            onClose={() => setOrdering(null)}
+            onSuccess={() => setOrdering(null)}
+          />
+        )}
+      </TModal>
 
       {/* Add Inventory Item Modal */}
       <TModal open={showAdd && !!activeBranch} onClose={() => setShowAdd(false)} className={OVERLAY_CLASS}>
@@ -258,7 +234,6 @@ export default function InventoryPage() {
               refetch();
             }}
             onClose={() => setShowAdd(false)}
-            isDemo={false}
           />
         )}
       </TModal>
@@ -284,7 +259,6 @@ export default function InventoryPage() {
           <SmartPOModal
             outletId={activeBranch.id}
             lowStockItems={lowStockItems}
-            allItems={items}
             onClose={() => setShowSmartPO(false)}
             onSuccess={() => {
               setShowSmartPO(false);
@@ -297,4 +271,4 @@ export default function InventoryPage() {
   );
 }
 
-const OVERLAY_CLASS = "bg-black/40 backdrop-blur-xs p-4 overflow-y-auto";
+const OVERLAY_CLASS = "bg-black/40 p-4 overflow-y-auto";

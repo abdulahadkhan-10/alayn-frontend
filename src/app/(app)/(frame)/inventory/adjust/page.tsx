@@ -1,5 +1,6 @@
 "use client";
 
+import { apiErrorMessage } from "@/lib/apiError";
 import React, { useState, useMemo } from "react";
 import Skeleton from "react-loading-skeleton";
 import PageHeader from "@/components/common/PageHeader";
@@ -84,7 +85,7 @@ export default function InventoryAdjustPage() {
       setChangeAmount("");
       refetch();
     } catch (err: any) {
-      setErrorMsg(err?.data?.message || err?.message || "Failed to update stock quantity.");
+      setErrorMsg(apiErrorMessage(err, err?.message || "Failed to update stock quantity."));
     }
   };
 
@@ -131,7 +132,7 @@ export default function InventoryAdjustPage() {
                 {(isLoading || branchLoading) ? (
                   <Skeleton height={38} borderRadius={8} />
                 ) : (
-                  <select
+                  <select aria-label="Select Stock Item"
                     id="adjust-item-select"
                     value={selectedItemId}
                     onChange={(e) => setSelectedItemId(e.target.value)}
@@ -186,7 +187,7 @@ export default function InventoryAdjustPage() {
 
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Reason for Change</label>
-                <select
+                <select aria-label="Reason for Change"
                   id="adjust-reason-select"
                   value={reason}
                   onChange={(e) => setReason(e.target.value as any)}

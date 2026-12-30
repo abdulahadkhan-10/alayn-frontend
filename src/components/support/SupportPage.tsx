@@ -257,7 +257,7 @@ export default function SupportPage() {
           <div className="flex flex-col sm:flex-row gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
             <div className="relative flex-1">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <input
+              <input aria-label="Search ticket title, category, description or employee"
                 type="text"
                 placeholder="Search ticket title, category, description or employee..."
                 value={searchQuery}
@@ -269,7 +269,7 @@ export default function SupportPage() {
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-2">
                 <Filter className="h-4 w-4 text-slate-400" />
-                <select
+                <select aria-label="Status"
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
                   className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#D3232A]/20 focus:border-[#D3232A] bg-white text-slate-700 font-medium"

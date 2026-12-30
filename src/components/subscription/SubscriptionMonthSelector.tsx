@@ -67,6 +67,8 @@ export function calculateSubscriptionPricing(
   const safeMonths = allowedMonths(plan.planCode, months);
   const planTotal = basePriceFor(plan.planCode, safeMonths);
   const credit = Math.min(planTotal, Math.max(0, creditRupees));
+  // Credit worth more than the plan becomes extra days, as on the server
+  const extraDays = Math.max(0, Math.floor((creditRupees - planTotal) / (basePriceFor(plan.planCode, 12) / 365)));
   const rawBaseTotal = Math.round((planTotal - credit) * 100) / 100;
   let discountRupees = 0;
   if (coupon) {
@@ -84,6 +86,7 @@ export function calculateSubscriptionPricing(
     months: safeMonths,
     planTotal,
     credit,
+    extraDays,
     rawBaseTotal,
     discountRupees,
     baseTotal,
@@ -271,6 +274,13 @@ export default function SubscriptionMonthSelector({
             <span className="font-medium tabular-nums">
               -₹{pricing.credit.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
             </span>
+          </div>
+        )}
+
+        {pricing.extraDays > 0 && (
+          <div className="flex justify-between text-xs text-emerald-700">
+            <span>Credit left over</span>
+            <span className="font-medium tabular-nums">+{pricing.extraDays} extra day{pricing.extraDays === 1 ? "" : "s"}</span>
           </div>
         )}
 

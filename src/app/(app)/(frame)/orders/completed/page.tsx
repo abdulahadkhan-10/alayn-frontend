@@ -1,5 +1,6 @@
 "use client";
 
+import LoadError from "@/components/common/LoadError";
 import PageHeader from "@/components/common/PageHeader";
 import { TModal } from "@/components/ui/TModal";
 import React, { useState, useMemo } from "react";
@@ -112,6 +113,7 @@ export default function CompletedOrdersPage() {
     data: pageData,
     isLoading,
     isFetching,
+    isError,
     refetch: refetchPage,
   } = useGetCompletedOrdersQuery({ ...filterParams, page: currentPage, limit: pageSize });
 
@@ -119,6 +121,7 @@ export default function CompletedOrdersPage() {
     data: summary,
     isLoading: isSummaryLoading,
     isFetching: isSummaryFetching,
+    isError: summaryFailed,
     refetch: refetchSummary,
   } = useGetCompletedOrdersSummaryQuery(filterParams);
 
@@ -200,7 +203,11 @@ export default function CompletedOrdersPage() {
           }
         />
 
-        {/* ── Summary Cards ── */}
+        {/* No totals when they couldn't be loaded: ₹0 would look like no sales */}
+        {summaryFailed && !summary ? (
+          !isError && <LoadError what="the totals" onRetry={refetchSummary} busy={isSummaryFetching} />
+        ) : (
+        <>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-gradient-to-br from-emerald-600 to-teal-700 text-white p-4 sm:p-5 rounded-2xl shadow-sm relative overflow-hidden">
             <div className="absolute right-3 top-3 bg-white/10 p-2.5 rounded-xl">
@@ -225,7 +232,7 @@ export default function CompletedOrdersPage() {
               Total Completed Tickets
             </p>
             <h3 className="text-2xl sm:text-3xl font-bold text-[#1B2A4A] mt-1">
-              {isSummaryLoading ? "…" : summary?.orderCount ?? 0}
+              {isSummaryLoading ? "…" : summary ? summary.orderCount : "–"}
             </h3>
             <p className="text-[11px] text-slate-500 mt-1 font-medium">
               Filtered count
@@ -240,7 +247,7 @@ export default function CompletedOrdersPage() {
               Average Order Value
             </p>
             <h3 className="text-2xl sm:text-3xl font-bold text-[#1B2A4A] mt-1">
-              {isSummaryLoading ? "…" : `₹${avgOrderValue.toFixed(2)}`}
+              {isSummaryLoading ? "…" : summary ? `₹${avgOrderValue.toFixed(2)}` : "–"}
             </h3>
             <p className="text-[11px] text-slate-500 mt-1 font-medium">
               Per ticket average
@@ -279,6 +286,9 @@ export default function CompletedOrdersPage() {
           </div>
         </div>
 
+        </>
+        )}
+
         {/* ── Advanced Filter Bar ── */}
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -310,7 +320,7 @@ export default function CompletedOrdersPage() {
             {/* Search Input */}
             <div className="relative">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
+              <input aria-label="Search order no., table, staff"
                 type="text"
                 placeholder="Search order no., table, staff..."
                 value={searchInput}
@@ -321,7 +331,7 @@ export default function CompletedOrdersPage() {
 
             {/* Date Range Selector */}
             <div>
-              <select
+              <select aria-label="Period"
                 value={dateRange}
                 onChange={(e: any) => setDateRange(e.target.value)}
                 className="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:bg-white focus:outline-none focus:border-[#1B2A4A] transition"
@@ -337,7 +347,7 @@ export default function CompletedOrdersPage() {
 
             {/* Order Source Channel Filter */}
             <div>
-              <select
+              <select aria-label="Channel"
                 value={selectedSource}
                 onChange={(e) => setSelectedSource(e.target.value)}
                 className="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:bg-white focus:outline-none focus:border-[#1B2A4A] transition"
@@ -352,7 +362,7 @@ export default function CompletedOrdersPage() {
 
             {/* Payment Method Filter */}
             <div>
-              <select
+              <select aria-label="Payment method"
                 value={selectedPaymentMethod}
                 onChange={(e) => setSelectedPaymentMethod(e.target.value)}
                 className="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:bg-white focus:outline-none focus:border-[#1B2A4A] transition"
@@ -370,7 +380,7 @@ export default function CompletedOrdersPage() {
             {/* Staff Filter (For Owner / Manager) */}
             <div>
               {!isStaffRole ? (
-                <select
+                <select aria-label="Staff member"
                   value={selectedStaff}
                   onChange={(e) => setSelectedStaff(e.target.value)}
                   className="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:bg-white focus:outline-none focus:border-[#1B2A4A] transition"
@@ -395,7 +405,7 @@ export default function CompletedOrdersPage() {
             <div className="flex items-center gap-3 pt-2">
               <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
                 <span>From:</span>
-                <input
+                <input aria-label="From"
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
@@ -404,7 +414,7 @@ export default function CompletedOrdersPage() {
               </div>
               <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
                 <span>To:</span>
-                <input
+                <input aria-label="To"
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
@@ -435,6 +445,8 @@ export default function CompletedOrdersPage() {
                   ))}
                 </div>
               </SkeletonTheme>
+          ) : isError && !pageData ? (
+            <LoadError what="completed orders" onRetry={refetch} busy={isFetching} />
           ) : paginatedOrders.length === 0 ? (
             <div className="py-16 text-center text-slate-400">
               <ReceiptIndianRupeeIcon className="w-12 h-12 mx-auto text-slate-300 mb-3" />
@@ -605,7 +617,7 @@ export default function CompletedOrdersPage() {
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-1.5 text-xs text-slate-500">
                   <span>Per page:</span>
-                  <select
+                  <select aria-label="Rows per page"
                     value={pageSize}
                     onChange={(e) => setPageSize(Number(e.target.value))}
                     className="px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold focus:outline-none"
@@ -618,7 +630,7 @@ export default function CompletedOrdersPage() {
                 </div>
 
                 <div className="flex items-center gap-1">
-                  <button
+                  <button aria-label="Previous"
                     disabled={currentPage === 1}
                     onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                     className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition"
@@ -630,7 +642,7 @@ export default function CompletedOrdersPage() {
                     Page {currentPage} of {totalPages}
                   </span>
 
-                  <button
+                  <button aria-label="Next"
                     disabled={currentPage >= totalPages}
                     onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                     className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition"
@@ -664,7 +676,7 @@ export default function CompletedOrdersPage() {
                     })}
                   </p>
                 </div>
-                <button
+                <button aria-label="Close"
                   onClick={() => setSelectedOrder(null)}
                   className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition"
                 >

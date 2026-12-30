@@ -1,5 +1,7 @@
 "use client";
 
+import LoadError from "@/components/common/LoadError";
+import { apiErrorMessage } from "@/lib/apiError";
 import { useTabsPill } from "@/lib/useTabsPill";
 import { TModal } from "@/components/ui/TModal";
 import React, { useState } from "react";
@@ -12,48 +14,11 @@ import {
   useUpdateLeaveStatusMutation,
   useGetEmployeesQuery,
 } from "@/redux/slices/employeeApiSlice";
-import {
-  CalendarOff,
-  CheckCircle2,
-  XCircle,
-  Clock,
-  Plus,
-  X,
-  Filter,
-  ChevronLeft,
-  ChevronRight,
-  Grid,
-  List,
-  User,
-  Calendar,
-  Check,
-  Lock,
-} from "lucide-react";
+import { CheckCircle2, XCircle, Plus, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { useAppSelector } from "@/redux/store/hooks";
 import { useBranch } from "@/lib/BranchContext";
 
-const DEMO_LEAVE_REQUESTS = [
-  {
-    id: "leave-1",
-    employeeId: "demo-2",
-    employee: { name: "Priya Patel", role: "STAFF" },
-    startDate: "2026-07-28",
-    endDate: "2026-07-30",
-    reason: "Family medical emergency",
-    status: "REQUESTED",
-    createdAt: "2026-07-20T10:00:00Z",
-  },
-  {
-    id: "leave-2",
-    employeeId: "demo-3",
-    employee: { name: "Amit Kumar", role: "KITCHEN" },
-    startDate: "2026-08-01",
-    endDate: "2026-08-02",
-    reason: "Personal work",
-    status: "APPROVED",
-    createdAt: "2026-07-18T14:30:00Z",
-  },
-];
+const LEAVE_STATUS: Record<string, string> = { REQUESTED: "Waiting", APPROVED: "Approved", REJECTED: "Rejected" };
 
 // Helper YYYY-MM-DD
 function toDateString(d: Date): string {
@@ -98,17 +63,13 @@ export default function LeaveApprovalsPage() {
     user?.role === "MANAGER" ||
     user?.role === "SUPER_ADMIN";
 
-  const { data: leaveApiData, isLoading: isLeavesLoading } = useGetLeaveRequestsQuery(outletId ? { outletId } : undefined);
+  const { data: leaveApiData, isLoading: isLeavesLoading, isError, isFetching, refetch } = useGetLeaveRequestsQuery(outletId ? { outletId } : undefined);
   const { data: empApiData } = useGetEmployeesQuery(outletId ? { outletId } : undefined);
   const [createLeaveRequest, { isLoading: isSubmitting }] = useCreateLeaveRequestMutation();
   const [updateLeaveStatus, { isLoading: isUpdating }] = useUpdateLeaveStatusMutation();
 
-  const leaves = leaveApiData?.data || (isLeavesLoading ? [] : DEMO_LEAVE_REQUESTS);
-  const employees = empApiData?.data || [
-    { id: "demo-1", name: "Rohan Sharma" },
-    { id: "demo-2", name: "Priya Patel" },
-    { id: "demo-3", name: "Amit Kumar" },
-  ];
+  const leaves = leaveApiData?.data || [];
+  const employees = empApiData?.data || [];
 
   const todayStr = toDateString(new Date());
 
@@ -183,9 +144,7 @@ export default function LeaveApprovalsPage() {
     return filteredLeaves.slice(startIndex, startIndex + pageSize);
   }, [filteredLeaves, startIndex, pageSize]);
 
-  const pendingCount = userLeaves.filter((l: any) => l.status === "REQUESTED").length;
-  const approvedCount = userLeaves.filter((l: any) => l.status === "APPROVED").length;
-  const rejectedCount = userLeaves.filter((l: any) => l.status === "REJECTED").length;
+  const waiting = userLeaves.filter(canDecideLeave);
 
   // Calendar Grid Calculation
   const currentYear = calendarDate.getFullYear();
@@ -270,7 +229,7 @@ export default function LeaveApprovalsPage() {
         reason: "",
       });
     } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || "Failed to submit leave request");
+      setFeedbackMsg(apiErrorMessage(err, "Failed to submit leave request"));
     }
   };
 
@@ -286,17 +245,17 @@ export default function LeaveApprovalsPage() {
       );
       setSelectedLeaveDetail(null);
     } catch (err: any) {
-      setFeedbackMsg(err?.data?.message || `Failed to update leave status`);
+      setFeedbackMsg(apiErrorMessage(err, `Failed to update leave status`));
     }
   };
 
   // Render Skeleton Loader while API is fetching
-  if (isLeavesLoading) {
+  if (isLeavesLoading || (isError && !leaveApiData)) {
     return (
       <>
         <div className="space-y-6">
           <WorkforceHeaderNav />
-          <WorkforceSkeleton />
+          {isLeavesLoading ? <WorkforceSkeleton /> : <LoadError what="leave requests" onRetry={refetch} busy={isFetching} />}
         </div>
       </>
     );
@@ -307,11 +266,11 @@ export default function LeaveApprovalsPage() {
       <div className="max-w-[1500px] mx-auto space-y-6">
         {/* Header Title */}
         <PageHeader
-          title={isManagerOrOwner ? "Leave Approvals & Requests Calendar" : "My Leave Requests"}
+          title={isManagerOrOwner ? "Leave" : "My leave"}
           subtitle={
             isManagerOrOwner
-              ? "Review, approve, or reject employee leave applications across the calendar."
-              : "Submit time-off requests and track the approval status of your applications."
+              ? "Who is off and when. Approved leave also takes them off the schedule."
+              : "Ask for days off and see the answer."
           }
           actions={canApplyForLeave ? (
             <button
@@ -319,7 +278,7 @@ export default function LeaveApprovalsPage() {
               className="inline-flex items-center gap-2 rounded-xl bg-[#D3232A] px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[#b01e23] transition-colors cursor-pointer"
             >
               <Plus className="h-4 w-4" />
-              Apply for Leave
+              Ask for leave
             </button>
           ) : undefined}
         />
@@ -331,77 +290,33 @@ export default function LeaveApprovalsPage() {
         {feedbackMsg && (
           <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm shadow-xs">
             <span className="font-medium">{feedbackMsg}</span>
-            <button onClick={() => setFeedbackMsg(null)} className="cursor-pointer">
+            <button aria-label="Close" onClick={() => setFeedbackMsg(null)} className="cursor-pointer">
               <X className="h-4 w-4" />
             </button>
           </div>
         )}
 
-        {/* Metrics Row */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div
-            onClick={() => setStatusFilter("REQUESTED")}
-            className={`rounded-2xl border p-5 shadow-xs transition-all cursor-pointer ${
-              statusFilter === "REQUESTED"
-                ? "border-amber-400 bg-amber-50/60 ring-2 ring-amber-400/20"
-                : "border-slate-200/80 bg-white hover:border-amber-300"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  Pending Approvals
-                </p>
-                <p className="mt-1 text-2xl font-bold text-amber-600">{pendingCount}</p>
-              </div>
-              <div className="rounded-xl bg-amber-100/80 p-3 text-amber-600">
-                <Clock className="h-6 w-6" />
-              </div>
-            </div>
-          </div>
-
-          <div
-            onClick={() => setStatusFilter("APPROVED")}
-            className={`rounded-2xl border p-5 shadow-xs transition-all cursor-pointer ${
-              statusFilter === "APPROVED"
-                ? "border-emerald-400 bg-emerald-50/60 ring-2 ring-emerald-400/20"
-                : "border-slate-200/80 bg-white hover:border-emerald-300"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  Approved Leaves
-                </p>
-                <p className="mt-1 text-2xl font-bold text-emerald-600">{approvedCount}</p>
-              </div>
-              <div className="rounded-xl bg-emerald-100/80 p-3 text-emerald-600">
-                <CheckCircle2 className="h-6 w-6" />
-              </div>
-            </div>
-          </div>
-
-          <div
-            onClick={() => setStatusFilter("REJECTED")}
-            className={`rounded-2xl border p-5 shadow-xs transition-all cursor-pointer ${
-              statusFilter === "REJECTED"
-                ? "border-rose-400 bg-rose-50/60 ring-2 ring-rose-400/20"
-                : "border-slate-200/80 bg-white hover:border-rose-300"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  Rejected Leaves
-                </p>
-                <p className="mt-1 text-2xl font-bold text-rose-600">{rejectedCount}</p>
-              </div>
-              <div className="rounded-xl bg-rose-100/80 p-3 text-rose-600">
-                <XCircle className="h-6 w-6" />
-              </div>
-            </div>
-          </div>
-        </div>
+        {/* What needs an answer comes first */}
+        {waiting.length > 0 && (
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            <h2 className="border-b border-slate-200 px-5 py-4 text-base font-semibold text-slate-900">Waiting for your answer ({waiting.length})</h2>
+            <ul className="divide-y divide-slate-100">
+              {waiting.map((l: any) => (
+                <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                  <div className="min-w-0 flex-1 basis-60">
+                    <p className="font-semibold text-slate-900">{l.employee?.name || "Staff member"}</p>
+                    <p className="text-sm text-slate-600">{formatLeaveSpan(l.startDate, l.endDate)}</p>
+                    {l.reason && <p className="mt-0.5 break-words text-sm text-slate-500">{l.reason}</p>}
+                  </div>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => handleStatusUpdate(l.id, "REJECTED")} disabled={isUpdating} className="h-10 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Reject</button>
+                    <button type="button" onClick={() => handleStatusUpdate(l.id, "APPROVED")} disabled={isUpdating} className="h-10 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">Approve</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {/* View Mode & Filter Control Bar */}
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-4">
@@ -418,8 +333,7 @@ export default function LeaveApprovalsPage() {
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                <Grid className="h-4 w-4 text-[#D3232A]" />
-                Calendar View
+                Calendar
               </button>
               <button
                 aria-pressed={viewMode === "table"}
@@ -430,16 +344,20 @@ export default function LeaveApprovalsPage() {
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                <List className="h-4 w-4 text-[#D3232A]" />
-                Table View ({filteredLeaves.length})
+                List
               </button>
             </div>
+
+            <select aria-label="Show" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm sm:ml-auto">
+              <option value="ALL">All requests</option>
+              {Object.entries(LEAVE_STATUS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
 
             {/* Calendar Month Navigation */}
             {viewMode === "calendar" && (
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-1 bg-slate-50 border border-slate-200/80 rounded-xl p-1">
-                  <button
+                  <button aria-label="Previous"
                     onClick={handlePrevMonth}
                     className="p-1.5 text-slate-600 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
                   >
@@ -451,42 +369,20 @@ export default function LeaveApprovalsPage() {
                   >
                     Today
                   </button>
-                  <button
+                  <button aria-label="Next"
                     onClick={handleNextMonth}
                     className="p-1.5 text-slate-600 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
                 </div>
-                <span className="text-sm font-bold text-slate-900 min-w-[140px] text-center">
+                <span className="min-w-[120px] text-center text-sm font-semibold text-slate-900">
                   {calendarDate.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
                 </span>
               </div>
             )}
           </div>
 
-          {/* Filter Status Pills */}
-          <div className="flex flex-wrap items-center justify-between pt-3 border-t border-slate-100 gap-3 text-xs">
-            <div className="flex items-center gap-2">
-              <Filter className="h-3.5 w-3.5 text-slate-400" />
-              <span className="font-semibold text-slate-700">Filter Status:</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {["ALL", "REQUESTED", "APPROVED", "REJECTED"].map((st) => (
-                <button
-                  key={st}
-                  onClick={() => setStatusFilter(st)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    statusFilter === st
-                      ? "bg-[#D3232A] text-white shadow-xs font-bold"
-                      : "bg-slate-100/80 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  {st === "REQUESTED" ? "PENDING" : st}
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
 
         {/* CALENDAR VIEW GRID */}
@@ -555,30 +451,27 @@ export default function LeaveApprovalsPage() {
                             });
                             setShowCreateModal(true);
                           }}
-                          className="opacity-0 group-hover:opacity-100 transition-opacity p-1 text-[#D3232A] hover:bg-red-100 rounded-md text-[11px] font-semibold flex items-center gap-0.5 cursor-pointer"
+                          aria-label={`Ask for leave on ${dayItem.dateStr}`}
+                          className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity p-1 text-[#D3232A] hover:bg-red-100 rounded-md text-[11px] font-semibold flex items-center gap-0.5 cursor-pointer"
                           title="Apply Leave for this date"
                         >
                           <Plus className="h-3.5 w-3.5" />
                           <span className="hidden lg:inline">Leave</span>
                         </button>
-                      ) : isPastDate ? (
-                        <span className="text-[10px] text-slate-400 flex items-center gap-0.5" title="Past dates are locked">
-                          <Lock className="h-3 w-3 text-slate-300" />
-                        </span>
                       ) : null}
                     </div>
 
                     {/* Cell Body: Leave Pills */}
                     <div className="space-y-1.5 flex-1 overflow-y-auto max-h-[140px] pr-0.5">
-                      {leavesOnDate.length > 0 ? (
-                        leavesOnDate.map((leave: any) => {
+                      {leavesOnDate.map((leave: any) => {
                           const isApproved = leave.status === "APPROVED";
                           const isRejected = leave.status === "REJECTED";
                           return (
-                            <div
+                            <button
+                              type="button"
                               key={leave.id}
                               onClick={() => setSelectedLeaveDetail(leave)}
-                              className={`p-1.5 rounded-lg border text-[11px] font-semibold shadow-2xs cursor-pointer transition-all hover:shadow-xs ${
+                              className={`block w-full p-1.5 text-left rounded-lg border text-[11px] font-semibold cursor-pointer ${
                                 isApproved
                                   ? "bg-emerald-50 border-emerald-300 text-emerald-900 hover:border-emerald-500"
                                   : isRejected
@@ -588,19 +481,11 @@ export default function LeaveApprovalsPage() {
                             >
                               <div className="flex items-center justify-between gap-1">
                                 <span className="truncate">{leave.employee?.name || "Staff"}</span>
-                                <span className="text-[9px] font-bold uppercase tracking-wider flex-shrink-0">
-                                  {leave.status === "REQUESTED" ? "PENDING" : leave.status}
-                                </span>
+                                {!isApproved && <span className="hidden shrink-0 font-normal lg:inline">{LEAVE_STATUS[leave.status]}</span>}
                               </div>
-                              <p className="text-[10px] opacity-80 truncate mt-0.5">{leave.reason}</p>
-                            </div>
+                            </button>
                           );
-                        })
-                      ) : (
-                        <div className="text-[10px] text-slate-300 italic pt-1 text-center font-mono">
-                          No leaves
-                        </div>
-                      )}
+                        })}
                     </div>
                   </div>
                 );
@@ -617,7 +502,7 @@ export default function LeaveApprovalsPage() {
                 <thead className="bg-slate-50 text-slate-700 uppercase text-xs tracking-wider border-b border-slate-200/80">
                   <tr>
                     <th className="px-6 py-3.5 font-semibold">Employee</th>
-                    <th className="px-6 py-3.5 font-semibold">Duration Span</th>
+                    <th className="px-6 py-3.5 font-semibold">Days off</th>
                     <th className="px-6 py-3.5 font-semibold">Reason</th>
                     <th className="px-6 py-3.5 font-semibold">Status</th>
                     <th className="px-6 py-3.5 font-semibold text-right">Actions</th>
@@ -653,7 +538,7 @@ export default function LeaveApprovalsPage() {
                                 : "bg-amber-100 text-amber-800"
                             }`}
                           >
-                            {l.status === "REQUESTED" ? "PENDING" : l.status}
+                            {LEAVE_STATUS[l.status] ?? l.status}
                           </span>
                         </td>
                         <td className="px-6 py-4 text-right">
@@ -698,7 +583,7 @@ export default function LeaveApprovalsPage() {
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-3.5 bg-slate-50/80 border-t border-slate-200 text-xs text-slate-600">
               <div className="flex items-center gap-2">
                 <span>Show</span>
-                <select
+                <select aria-label="Rows per page"
                   value={pageSize}
                   onChange={(e) => {
                     setPageSize(Number(e.target.value));
@@ -719,7 +604,7 @@ export default function LeaveApprovalsPage() {
               </div>
 
               <div className="flex items-center gap-1.5">
-                <button
+                <button aria-label="Previous"
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                   disabled={safeCurrentPage === 1}
                   className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white transition-colors cursor-pointer"
@@ -729,7 +614,7 @@ export default function LeaveApprovalsPage() {
                 <span className="px-2 font-medium">
                   Page {safeCurrentPage} of {totalPages}
                 </span>
-                <button
+                <button aria-label="Next"
                   onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                   disabled={safeCurrentPage >= totalPages}
                   className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white transition-colors cursor-pointer"
@@ -755,14 +640,14 @@ export default function LeaveApprovalsPage() {
                     <span className="text-[11px] text-slate-500">{selectedLeaveDetail.employee?.role || "Staff"}</span>
                   </div>
                 </div>
-                <button onClick={() => setSelectedLeaveDetail(null)} className="cursor-pointer">
+                <button aria-label="Close" onClick={() => setSelectedLeaveDetail(null)} className="cursor-pointer">
                   <X className="h-5 w-5 text-slate-400 hover:text-slate-600" />
                 </button>
               </div>
 
               <div className="space-y-3 text-xs">
                 <div className="flex items-center justify-between py-2 border-b border-slate-100">
-                  <span className="text-slate-500 font-medium">Duration Span</span>
+                  <span className="text-slate-500 font-medium">Days off</span>
                   <span className="font-bold text-slate-900 text-xs">
                     {formatLeaveSpan(selectedLeaveDetail.startDate, selectedLeaveDetail.endDate)}
                   </span>
@@ -778,7 +663,7 @@ export default function LeaveApprovalsPage() {
                         : "bg-amber-100 text-amber-800"
                     }`}
                   >
-                    {selectedLeaveDetail.status === "REQUESTED" ? "PENDING" : selectedLeaveDetail.status}
+                    {LEAVE_STATUS[selectedLeaveDetail.status] ?? selectedLeaveDetail.status}
                   </span>
                 </div>
                 <div className="pt-1">
@@ -818,8 +703,8 @@ export default function LeaveApprovalsPage() {
           {showCreateModal && (
             <div className="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden border border-slate-200">
               <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
-                <h3 className="text-lg font-bold text-slate-900">Apply for Leave</h3>
-                <button onClick={() => setShowCreateModal(false)} className="cursor-pointer">
+                <h3 className="text-lg font-bold text-slate-900">Ask for leave</h3>
+                <button aria-label="Close" onClick={() => setShowCreateModal(false)} className="cursor-pointer">
                   <X className="h-5 w-5 text-slate-400 hover:text-slate-600" />
                 </button>
               </div>
@@ -829,7 +714,7 @@ export default function LeaveApprovalsPage() {
                     <label className="block text-sm font-medium text-slate-700 mb-1">
                       Select Employee
                     </label>
-                    <select
+                    <select aria-label="Select Employee"
                       required
                       value={leaveForm.employeeId}
                       onChange={(e) => setLeaveForm({ ...leaveForm, employeeId: e.target.value })}
@@ -850,7 +735,7 @@ export default function LeaveApprovalsPage() {
                     <label className="block text-sm font-medium text-slate-700 mb-1">
                       Start Date
                     </label>
-                    <input
+                    <input aria-label="Start Date"
                       type="date"
                       required
                       min={todayStr}
@@ -863,7 +748,7 @@ export default function LeaveApprovalsPage() {
                     <label className="block text-sm font-medium text-slate-700 mb-1">
                       End Date
                     </label>
-                    <input
+                    <input aria-label="End Date"
                       type="date"
                       required
                       min={leaveForm.startDate || todayStr}
@@ -881,7 +766,7 @@ export default function LeaveApprovalsPage() {
                   <textarea
                     required
                     rows={3}
-                    placeholder="Provide a detailed reason for leave..."
+                    aria-label="Reason for leave"
                     value={leaveForm.reason}
                     onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#D3232A]"
@@ -901,7 +786,7 @@ export default function LeaveApprovalsPage() {
                     disabled={isSubmitting}
                     className="px-4 py-2 text-sm font-bold text-white bg-[#D3232A] hover:bg-[#b01e23] rounded-xl shadow-xs disabled:opacity-50 cursor-pointer"
                   >
-                    {isSubmitting ? "Submitting..." : "Submit Leave Request"}
+                    {isSubmitting ? "Sending…" : "Send request"}
                   </button>
                 </div>
               </form>

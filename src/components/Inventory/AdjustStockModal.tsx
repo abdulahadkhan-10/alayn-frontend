@@ -1,32 +1,59 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { X, AlertTriangle, Truck, Utensils, Trash2, CheckCircle2, RefreshCw } from "lucide-react";
-import { adjustInventoryStock, InventoryItem } from "@/lib/api";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { adjustInventoryStock } from "@/lib/api";
+import { useGetItemHistoryQuery, type InventoryItemApi } from "@/redux/slices/inventoryApiSlice";
 import NumberInput from "@/components/ui/NumberInput";
 
 type FlowType = "RECEIVED" | "USED" | "WASTE" | "CORRECT";
 
+const FLOWS: Record<FlowType, { label: string; hint: string; question: string }> = {
+  RECEIVED: { label: "New stock arrived", hint: "Something you bought or were given", question: "How much arrived?" },
+  USED: { label: "Stock was used", hint: "Cooking, prep or staff meals", question: "How much was used?" },
+  WASTE: { label: "Stock was wasted", hint: "Expired, spilled or damaged", question: "How much was wasted?" },
+  CORRECT: { label: "The number is wrong", hint: "Type what is really on the shelf", question: "How much is on the shelf?" },
+};
+
+const REASONS: Record<string, string> = { PURCHASE: "Arrived", SALE: "Used", WASTE: "Wasted", ADJUSTMENT: "Corrected" };
+
+function StockHistory({ outletId, item }: { outletId: string; item: InventoryItemApi }) {
+  const { data: changes, isLoading, isError } = useGetItemHistoryQuery({ outletId, itemId: item.id });
+  if (isLoading) return <p className="px-2 py-3 text-sm text-slate-500 sm:px-4">Loading…</p>;
+  if (isError || !changes) return <p className="px-2 py-3 text-sm text-slate-500 sm:px-4">Couldn&apos;t load past changes.</p>;
+  if (changes.length === 0) return <p className="px-2 py-3 text-sm text-slate-500 sm:px-4">No changes yet.</p>;
+  return (
+    <ul className="max-h-56 divide-y divide-slate-100 overflow-y-auto px-2 sm:px-4">
+      {changes.map((c) => (
+        <li key={c.id} className="flex items-start justify-between gap-3 py-2 text-sm">
+          <span>
+            <span className="block font-medium text-slate-900">{REASONS[c.reason] || "Changed"}{c.changedByName && ` by ${c.changedByName}`}</span>
+            <span className="block text-slate-500">
+              {new Date(c.createdAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+            </span>
+          </span>
+          <span className="font-semibold tabular-nums text-slate-900">{c.change > 0 ? "+" : ""}{+c.change.toFixed(3)} {item.unit}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 interface Props {
   outletId: string;
-  item: InventoryItem;
+  item: InventoryItemApi;
   onAdjusted: () => void;
   onClose: () => void;
 }
 
 export default function AdjustStockModal({ outletId, item, onAdjusted, onClose }: Props) {
   const [selectedFlow, setSelectedFlow] = useState<FlowType | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
 
   // Flow specific state
   const [amount, setAmount] = useState<number | "">("");
   const [physicalStock, setPhysicalStock] = useState<number | "">("");
   
-  // Specific reason state per flow
-  const [receivedReason, setReceivedReason] = useState("Supplier Delivery");
-  const [usedReason, setUsedReason] = useState("Kitchen Preparation / Cooking");
-  const [wasteReason, setWasteReason] = useState("Expired / Spoilage");
-  const [correctReason, setCorrectReason] = useState("Stock Count Audit Difference");
-
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -111,117 +138,62 @@ export default function AdjustStockModal({ outletId, item, onAdjusted, onClose }
   if (selectedFlow === "USED" || selectedFlow === "WASTE") afterUpdate = Math.max(0, currentStock - numAmount);
   if (selectedFlow === "CORRECT") afterUpdate = numPhysical;
 
+  const isCorrecting = selectedFlow === "CORRECT";
+  const typed = isCorrecting ? physicalStock : amount;
+  const round = (n: number) => +n.toFixed(3);
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="update-stock-title"
-      className="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-100 overflow-hidden"
+      className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
     >
-      {/* Header */}
-      <div className="flex items-center justify-between px-6 py-4.5 border-b border-slate-100 bg-slate-50/80">
+      <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-4 py-4 sm:px-6">
         <div>
-          <h2 id="update-stock-title" className="text-base sm:text-lg font-black text-slate-900">
-            Update {item.name}
-          </h2>
-          <p className="text-xs text-slate-500 font-medium">
-            Current stock: <strong className="text-slate-900">{currentStock} {item.unit}</strong>
+          <h2 id="update-stock-title" className="text-lg font-semibold tracking-tight text-slate-900">{item.name}</h2>
+          <p className="mt-0.5 text-sm text-slate-500">
+            {round(currentStock)} {item.unit} in stock
           </p>
         </div>
-        <button
-          onClick={onClose}
-          aria-label="Close modal"
-          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
-        >
-          <X className="h-5 w-5" />
+        <button onClick={onClose} aria-label="Close" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+          <X className="h-4 w-4" />
         </button>
       </div>
 
-      {/* Modal Body */}
-      <div className="p-6 space-y-5">
-        {/* Step 1: Option Selection */}
-        {!selectedFlow ? (
-          <div>
-            <p className="text-xs font-medium text-slate-400 uppercase tracking-widest mb-4">
-              Select an action
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {/* Option 1: Stock Received */}
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedFlow("RECEIVED");
-                  setError(null);
-                }}
-                className="flex items-center gap-3.5 rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-emerald-300 hover:bg-emerald-50/40 transition-all group"
-              >
-                <div className="h-9 w-9 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-700 shrink-0">
-                  <Truck className="h-4.5 w-4.5" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">Stock received</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Supplier delivered new stock</p>
-                </div>
-              </button>
-
-              {/* Option 2: Stock Used */}
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedFlow("USED");
-                  setError(null);
-                }}
-                className="flex items-center gap-3.5 rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-blue-300 hover:bg-blue-50/40 transition-all group"
-              >
-                <div className="h-9 w-9 rounded-lg bg-blue-100 flex items-center justify-center text-blue-700 shrink-0">
-                  <Utensils className="h-4.5 w-4.5" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">Stock used</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Used during operations</p>
-                </div>
-              </button>
-
-              {/* Option 3: Waste / Damaged */}
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedFlow("WASTE");
-                  setError(null);
-                }}
-                className="flex items-center gap-3.5 rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-rose-300 hover:bg-rose-50/40 transition-all group"
-              >
-                <div className="h-9 w-9 rounded-lg bg-rose-100 flex items-center justify-center text-rose-700 shrink-0">
-                  <Trash2 className="h-4.5 w-4.5" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">Waste / damaged</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Expired, damaged or spilled</p>
-                </div>
-              </button>
-
-              {/* Option 4: Correct Stock Count */}
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedFlow("CORRECT");
-                  setError(null);
-                }}
-                className="flex items-center gap-3.5 rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-amber-300 hover:bg-amber-50/40 transition-all group"
-              >
-                <div className="h-9 w-9 rounded-lg bg-amber-100 flex items-center justify-center text-amber-700 shrink-0">
-                  <RefreshCw className="h-4.5 w-4.5" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">Correct stock count</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Fix incorrect quantity</p>
-                </div>
-              </button>
-            </div>
+      {!selectedFlow ? (
+        <div className="p-2">
+          <p className="px-2 pb-1 pt-2 text-sm font-medium text-slate-700 sm:px-4">What happened?</p>
+          {(Object.keys(FLOWS) as FlowType[]).map((key) => (
+            <button aria-label="Next"
+              key={key}
+              type="button"
+              onClick={() => setSelectedFlow(key)}
+              className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-3 text-left hover:bg-slate-50 sm:px-4"
+            >
+              <span>
+                <span className="block text-sm font-semibold text-slate-900">{FLOWS[key].label}</span>
+                <span className="block text-sm text-slate-500">{FLOWS[key].hint}</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+            </button>
+          ))}
+          <div className="mt-1 border-t border-slate-100 pt-1">
+            <button
+              type="button"
+              aria-expanded={showHistory}
+              onClick={() => setShowHistory(!showHistory)}
+              className="flex h-10 w-full items-center justify-between rounded-xl px-2 text-left text-sm font-medium text-slate-600 hover:bg-slate-50 sm:px-4"
+            >
+              Past changes
+              <ChevronRight className={`h-4 w-4 text-slate-400 transition-transform ${showHistory ? "rotate-90" : ""}`} />
+            </button>
+            {showHistory && <StockHistory outletId={outletId} item={item} />}
           </div>
-        ) : (
-          /* Step 2: Progressive Form Flow */
-          <form onSubmit={handleSubmit} className="space-y-4">
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit}>
+          <div className="space-y-4 px-4 py-4 sm:px-6">
             <button
               type="button"
               onClick={() => {
@@ -230,214 +202,44 @@ export default function AdjustStockModal({ outletId, item, onAdjusted, onClose }
                 setPhysicalStock("");
                 setError(null);
               }}
-              className="text-xs font-bold text-slate-500 hover:text-slate-900 flex items-center gap-1 mb-1"
+              className="-ml-1.5 inline-flex h-8 items-center gap-1 rounded-lg px-1.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             >
-              ← Back to options
+              <ChevronLeft className="h-4 w-4" /> {FLOWS[selectedFlow].label}
             </button>
-
-            {/* FLOW 1: STOCK RECEIVED */}
-            {selectedFlow === "RECEIVED" && (
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                    How much arrived? ({item.unit})
-                  </label>
-                  <NumberInput
-                    allowEmpty
-                    min={0}
-                    required
-                    autoFocus
-                    placeholder={`Enter ${item.unit} received...`}
-                    value={amount}
-                    onChange={(v) => {
-                      setAmount(v);
-                      setError(null);
-                    }}
-                    className="w-full rounded-xl border border-slate-200 px-4 py-3 text-lg font-bold focus:border-[#D3232A] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                    Reason for Arrival
-                  </label>
-                  <select
-                    value={receivedReason}
-                    onChange={(e) => setReceivedReason(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold focus:border-[#D3232A] focus:outline-none bg-white text-slate-800"
-                  >
-                    <option value="Supplier Delivery">Supplier Delivery / Restock Arrival</option>
-                    <option value="Direct Store Purchase">Direct Store Purchase</option>
-                    <option value="Branch Transfer">Branch Transfer In</option>
-                    <option value="Other Addition">Other Stock Addition</option>
-                  </select>
-                </div>
-              </div>
-            )}
-
-            {/* FLOW 2: STOCK USED */}
-            {selectedFlow === "USED" && (
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                    How much was used? ({item.unit})
-                  </label>
-                  <NumberInput
-                    allowEmpty
-                    min={0}
-                    required
-                    autoFocus
-                    placeholder={`Enter ${item.unit} used...`}
-                    value={amount}
-                    onChange={(v) => {
-                      setAmount(v);
-                      setError(null);
-                    }}
-                    className="w-full rounded-xl border border-slate-200 px-4 py-3 text-lg font-bold focus:border-[#D3232A] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                    Reason for Usage
-                  </label>
-                  <select
-                    value={usedReason}
-                    onChange={(e) => setUsedReason(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold focus:border-[#D3232A] focus:outline-none bg-white text-slate-800"
-                  >
-                    <option value="Kitchen Preparation / Cooking">Kitchen Preparation / Cooking</option>
-                    <option value="Staff Meal / Internal Consumption">Staff Meal / Internal Consumption</option>
-                    <option value="Catering / Event Usage">Catering / Event Usage</option>
-                    <option value="Unrecorded Customer Sale">Unrecorded Customer Sale</option>
-                  </select>
-                </div>
-              </div>
-            )}
-
-            {/* FLOW 3: WASTE / DAMAGED */}
-            {selectedFlow === "WASTE" && (
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                    How much was wasted? ({item.unit})
-                  </label>
-                  <NumberInput
-                    allowEmpty
-                    min={0}
-                    required
-                    autoFocus
-                    placeholder={`Enter ${item.unit} wasted...`}
-                    value={amount}
-                    onChange={(v) => {
-                      setAmount(v);
-                      setError(null);
-                    }}
-                    className="w-full rounded-xl border border-slate-200 px-4 py-3 text-lg font-bold focus:border-[#D3232A] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                    Reason for Waste
-                  </label>
-                  <select
-                    value={wasteReason}
-                    onChange={(e) => setWasteReason(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold focus:border-[#D3232A] focus:outline-none bg-white text-slate-800"
-                  >
-                    <option value="Expired / Spoilage">Expired / Spoilage</option>
-                    <option value="Damaged / Broken Packaging">Damaged / Broken Packaging</option>
-                    <option value="Spilled / Dropped">Spilled / Dropped</option>
-                    <option value="Over-cooked / Burnt">Over-cooked / Burnt</option>
-                    <option value="Quality Rejection">Quality Rejection</option>
-                  </select>
-                </div>
-              </div>
-            )}
-
-            {/* FLOW 4: CORRECT STOCK COUNT */}
-            {selectedFlow === "CORRECT" && (
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                    How much stock do you actually have? ({item.unit})
-                  </label>
-                  <NumberInput
-                    allowEmpty
-                    min={0}
-                    required
-                    autoFocus
-                    placeholder={`Enter physical ${item.unit} count...`}
-                    value={physicalStock}
-                    onChange={(v) => {
-                      setPhysicalStock(v);
-                      setError(null);
-                    }}
-                    className="w-full rounded-xl border border-slate-200 px-4 py-3 text-lg font-bold focus:border-[#D3232A] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                    Reason for Correction
-                  </label>
-                  <select
-                    value={correctReason}
-                    onChange={(e) => setCorrectReason(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold focus:border-[#D3232A] focus:outline-none bg-white text-slate-800"
-                  >
-                    <option value="Stock Count Audit Difference">Stock Count Audit Difference</option>
-                    <option value="Unrecorded Item Loss">Unrecorded Item Loss</option>
-                    <option value="Unrecorded Supplier Bonus/Free Item">Unrecorded Supplier Bonus/Free Item</option>
-                    <option value="Initial Count Correction">Initial Count Correction</option>
-                  </select>
-                </div>
-              </div>
-            )}
-
-            {/* Simple Result Summary Box */}
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 grid grid-cols-3 items-center text-xs text-slate-500">
-              <div>
-                <span className="block text-[10px] uppercase tracking-wider font-semibold text-slate-400 mb-0.5">Current</span>
-                <span className="font-bold text-slate-800 text-sm">{currentStock} <span className="text-slate-400 font-normal">{item.unit}</span></span>
-              </div>
-              <div className="text-center text-slate-300 text-base">→</div>
-              <div className="text-right">
-                <span className="block text-[10px] uppercase tracking-wider font-semibold text-slate-400 mb-0.5">After Update</span>
-                <span className="font-bold text-slate-900 text-sm">{afterUpdate} <span className="text-slate-400 font-normal">{item.unit}</span></span>
-              </div>
+            <div>
+              <label htmlFor="stock-amount" className="mb-1.5 block text-sm font-medium text-slate-700">
+                {FLOWS[selectedFlow].question} ({item.unit})
+              </label>
+              <NumberInput
+                key={selectedFlow}
+                id="stock-amount"
+                allowEmpty
+                min={0}
+                required
+                autoFocus
+                value={typed}
+                onChange={(v) => {
+                  (isCorrecting ? setPhysicalStock : setAmount)(v);
+                  setError(null);
+                }}
+                className="h-12 w-full rounded-xl border border-slate-300 px-3.5 text-lg font-semibold text-slate-900 focus:border-slate-900 focus:outline-none"
+              />
+              {typed !== "" && (
+                <p className="mt-2 text-sm text-slate-600">
+                  Stock goes from {round(currentStock)} to <span className="font-semibold text-slate-900">{round(afterUpdate)} {item.unit}</span>
+                </p>
+              )}
             </div>
-
-            {error && (
-              <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-bold text-red-700">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            {/* Actions */}
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={busy}
-                className="rounded-xl bg-[#D3232A] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#b01e23] transition-colors disabled:opacity-50 shadow-md"
-              >
-                {busy
-                  ? "Updating..."
-                  : selectedFlow === "RECEIVED"
-                  ? `Add ${numAmount || 0} ${item.unit}`
-                  : selectedFlow === "USED" || selectedFlow === "WASTE"
-                  ? `Remove ${numAmount || 0} ${item.unit}`
-                  : `Update Stock`}
-              </button>
-            </div>
-          </form>
-        )}
-      </div>
+            {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm font-medium text-red-800">{error}</p>}
+          </div>
+          <div className="flex justify-end gap-2 border-t border-slate-200 px-4 py-3 sm:px-6">
+            <button type="button" onClick={onClose} className="h-10 rounded-xl px-4 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+            <button type="submit" disabled={busy || typed === ""} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#D3232A] px-5 text-sm font-semibold text-white hover:bg-[#b01e23] disabled:opacity-50">
+              {busy ? "Saving…" : "Save"}
+            </button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

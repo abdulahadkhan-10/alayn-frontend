@@ -206,7 +206,7 @@ export default function SubscriptionPaywall({ targetBranch }: SubscriptionPaywal
   ) : showCouponInput ? (
     <div className="space-y-1.5">
       <div className="flex items-center gap-2">
-        <input
+        <input aria-label="Promo code"
           type="text"
           value={couponInput}
           onChange={(e) => {

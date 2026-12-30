@@ -2,24 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from "react";
 import { skipToken } from "@reduxjs/toolkit/query";
-import {
-  Search,
-  Clock,
-  Store,
-  Plus,
-  Minus,
-  ShoppingCart,
-  RotateCcw,
-  TrendingDown,
-  X,
-  BadgeCheck,
-  Truck,
-  Phone,
-  MapPin,
-  ArrowRight,
-  User,
-  Loader2,
-} from "lucide-react";
+import { Search, Plus, Minus, X, Loader2 } from "lucide-react";
 import Skeleton from "react-loading-skeleton";
 import {
   useGetMarketplaceSuppliersQuery,
@@ -29,7 +12,10 @@ import {
   MarketplaceSupplierRow,
 } from "@/redux/slices/supplierApiSlice";
 import { InventoryItemApi } from "@/redux/slices/inventoryApiSlice";
+import { formatRupees } from "@/lib/pricing";
+import { TModal } from "@/components/ui/TModal";
 import QuantityInput from "./QuantityInput";
+import { deliveryTime, sameProduct, sameUnit } from "./catalogMatch";
 
 export interface MarketplaceSupplier {
   id: string;
@@ -53,20 +39,6 @@ interface Props {
 const MAX_MATCHES_SHOWN = 2;
 const SEARCH_DEBOUNCE_MS = 300;
 
-function formatRupees(value: number): string {
-  return value.toLocaleString("en-IN", {
-    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
-    maximumFractionDigits: 2,
-  });
-}
-
-function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[1][0]).toUpperCase();
-}
-
 function minQtyOf(item: SupplierItemApi): number {
   return Number(item.minOrderQty) || 1;
 }
@@ -83,22 +55,10 @@ function toMarketplaceSupplier(s: MarketplaceSupplierRow["supplier"]): Marketpla
   };
 }
 
-/**
- * How much cheaper a supplier's price is than what the restaurant pays now,
- * matching its own stock items by name. null when there is nothing to compare.
- */
-function savingsAgainstStock(
-  item: { name: string; pricePaise: number },
-  inventoryItems: InventoryItemApi[]
-): { percent: number; currentCostPaise: number } | null {
-  const supName = item.name.toLowerCase().trim();
-  const match = inventoryItems.find((inv) => {
-    const invName = inv.name.toLowerCase().trim();
-    return invName === supName || invName.includes(supName) || supName.includes(invName);
-  });
-  if (!match || match.unitCostPaise <= 0) return null;
-  const percent = Math.round(((match.unitCostPaise - item.pricePaise) / match.unitCostPaise) * 100);
-  return percent > 0 ? { percent, currentCostPaise: match.unitCostPaise } : null;
+/** How much less a supplier charges than what the restaurant pays now, or null when there is nothing to compare. */
+function savingPaise(item: { name: string; unit: string; pricePaise: number }, inventoryItems: InventoryItemApi[]): number | null {
+  const match = inventoryItems.find((inv) => inv.unitCostPaise > item.pricePaise && sameUnit(inv.unit, item.unit) && sameProduct(inv.name, item.name));
+  return match ? match.unitCostPaise - item.pricePaise : null;
 }
 
 export default function SupplierMarketplaceSection({
@@ -249,16 +209,6 @@ export default function SupplierMarketplaceSection({
     closeCatalog();
   };
 
-  // Close the dialog on Escape
-  useEffect(() => {
-    if (!activeRow) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setActiveRow(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [activeRow]);
-
   const resetFilters = () => {
     setSearch("");
     setDebouncedSearch("");
@@ -273,17 +223,17 @@ export default function SupplierMarketplaceSection({
   return (
     <div className="flex flex-col gap-4 w-full">
       {/* Search, sort and category filter */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 sm:p-4">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
             <input
               type="search"
               aria-label="Search suppliers and products"
-              placeholder="Search a product or supplier — e.g. chicken, paneer, milk"
+              placeholder="Search a product or supplier"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full h-11 pl-10 pr-10 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D3232A]/20 focus:border-[#D3232A] transition-colors [&::-webkit-search-cancel-button]:hidden"
+              className="w-full h-10 pl-10 pr-10 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:border-slate-900 [&::-webkit-search-cancel-button]:hidden"
             />
             {(isTyping || (showingStale && isSearching)) ? (
               <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 animate-spin" />
@@ -304,12 +254,12 @@ export default function SupplierMarketplaceSection({
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as MarketplaceSort)}
             aria-label="Sort suppliers"
-            className="h-11 shrink-0 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#D3232A]/20 focus:border-[#D3232A]"
+            className="h-10 shrink-0 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:border-slate-900"
           >
-            <option value="BEST">Sort: Best match</option>
-            <option value="PRICE">Sort: Lowest price</option>
-            <option value="DELIVERY">Sort: Fastest delivery</option>
-            <option value="NAME">Sort: Name A–Z</option>
+            <option value="BEST">Best match</option>
+            <option value="PRICE">Cheapest first</option>
+            <option value="DELIVERY">Fastest first</option>
+            <option value="NAME">Name A to Z</option>
           </select>
         </div>
 
@@ -317,7 +267,7 @@ export default function SupplierMarketplaceSection({
           <div
             role="tablist"
             aria-label="Filter by category"
-            className="flex items-center gap-1.5 overflow-x-auto px-3 sm:px-4 pb-3 scrollbar-none"
+            className="flex flex-wrap items-center gap-1.5"
           >
             {categoryTabs.map((cat) => {
               const isActive = selectedCategory === cat.id;
@@ -328,12 +278,12 @@ export default function SupplierMarketplaceSection({
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setSelectedCategory(cat.id)}
-                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                  className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                     isActive ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
                   }`}
                 >
                   {cat.label}
-                  <span className={`tabular-nums text-[11px] ${isActive ? "text-white/70" : "text-slate-400"}`}>
+                  <span className={`tabular-nums text-[11px] ${isActive ? "text-white/80" : "text-slate-500"}`}>
                     {cat.count}
                   </span>
                 </button>
@@ -357,15 +307,11 @@ export default function SupplierMarketplaceSection({
             onClick={() => refetch()}
             className="inline-flex items-center gap-1.5 h-9 px-4 mt-4 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
             Try again
           </button>
         </div>
       ) : rows.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 px-4 text-center rounded-2xl border border-dashed border-slate-300 bg-white">
-          <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
-            <Store className="h-6 w-6" />
-          </div>
+        <div className="flex flex-col items-center justify-center py-16 px-4 text-center rounded-2xl border border-slate-200 bg-white">
           <h3 className="text-sm font-semibold text-slate-900">
             {marketplaceEmpty
               ? "No suppliers are listed yet"
@@ -375,7 +321,7 @@ export default function SupplierMarketplaceSection({
           </h3>
           <p className="text-xs text-slate-500 max-w-sm mt-1.5 leading-relaxed">
             {marketplaceEmpty
-              ? "Once wholesalers list their products on Alayn, their rates will show up here."
+              ? "When suppliers list their products on Alayn, their prices show here."
               : "Try a different product name, or clear the filters to see every supplier."}
           </p>
           {!marketplaceEmpty && (
@@ -384,23 +330,19 @@ export default function SupplierMarketplaceSection({
               onClick={resetFilters}
               className="inline-flex items-center gap-1.5 h-9 px-4 mt-4 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
               Clear filters
             </button>
           )}
         </div>
       ) : (
         <div className={`flex flex-col gap-3 transition-opacity ${showingStale ? "opacity-60" : ""}`}>
-          <ul className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs divide-y divide-slate-100 overflow-hidden">
+          <ul className="bg-white rounded-2xl border border-slate-200 shadow-2xs divide-y divide-slate-100 overflow-hidden">
             {rows.map((row) => {
               const { supplier } = row;
               const selectedCount = selectedCountFor(supplier.id);
               const shownMatches = row.matchedItems.slice(0, MAX_MATCHES_SHOWN);
               const extraMatches = row.matchedCount - shownMatches.length;
-              const location = supplier.address?.split(",")[0]?.trim();
-              const bestSaving = shownMatches
-                .map((m) => savingsAgainstStock(m, inventoryItems))
-                .find((s) => s !== null);
+              const saving = shownMatches.map((m) => savingPaise(m, inventoryItems)).find((v) => v !== null);
 
               return (
                 <li
@@ -408,26 +350,14 @@ export default function SupplierMarketplaceSection({
                   className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 px-4 sm:px-5 py-3.5 hover:bg-slate-50/70 transition-colors"
                 >
                   {/* Who */}
-                  <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <div
-                      aria-hidden
-                      className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center text-xs font-semibold shrink-0"
-                    >
-                      {initialsOf(supplier.name)}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <button
-                          type="button"
-                          onClick={() => openCatalog(row)}
-                          className="text-sm font-semibold text-slate-900 hover:text-[#D3232A] transition-colors text-left truncate"
-                        >
-                          {supplier.name}
-                        </button>
-                        <span title="Verified wholesaler" className="inline-flex shrink-0">
-                          <BadgeCheck className="h-4 w-4 text-emerald-600" aria-label="Verified wholesaler" />
-                        </span>
-                      </div>
+                  <div className="min-w-0 flex-1">
+                      <button
+                        type="button"
+                        onClick={() => openCatalog(row)}
+                        className="block max-w-full truncate text-left text-sm font-semibold text-slate-900 hover:underline"
+                      >
+                        {supplier.name}
+                      </button>
 
                       {shownMatches.length > 0 ? (
                         // Searching for a product: show this supplier's price for it
@@ -437,59 +367,39 @@ export default function SupplierMarketplaceSection({
                               {idx > 0 && <span className="text-slate-300"> · </span>}
                               {item.name}{" "}
                               <span className="font-semibold text-slate-900 tabular-nums">
-                                ₹{formatRupees(item.pricePaise / 100)}
+                                {formatRupees(item.pricePaise / 100)}
                               </span>
-                              <span className="text-slate-400">/{item.unit}</span>
+                              <span className="text-slate-500">/{item.unit}</span>
                             </span>
                           ))}
-                          {extraMatches > 0 && <span className="text-slate-400"> · +{extraMatches} more</span>}
+                          {extraMatches > 0 && <span className="text-slate-500"> · +{extraMatches} more</span>}
                         </p>
                       ) : (
                         <p className="text-xs text-slate-500 mt-0.5 truncate">
                           {row.categories.join(", ")} · {row.totalItems} {row.totalItems === 1 ? "product" : "products"}
-                          {location && (
-                            <>
-                              <span className="text-slate-300"> · </span>
-                              <MapPin className="inline h-3 w-3 -mt-0.5 text-slate-400" /> {location}
-                            </>
-                          )}
                         </p>
                       )}
-                    </div>
                   </div>
 
                   {/* Key facts + action */}
-                  <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6 shrink-0 pl-[52px] sm:pl-0">
-                    {bestSaving && (
-                      <span
-                        className="hidden md:inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md"
-                        title={`You pay ₹${formatRupees(bestSaving.currentCostPaise / 100)} now`}
-                      >
-                        <TrendingDown className="h-3 w-3" />
-                        {bestSaving.percent}% cheaper
-                      </span>
-                    )}
-                    <span className="inline-flex items-center gap-1 text-xs text-slate-600 whitespace-nowrap" title="Fastest delivery">
-                      <Clock className="h-3.5 w-3.5 text-slate-400" />
-                      {row.fastestLeadTimeHours}h
-                    </span>
-                    <div className="text-right w-20">
-                      <span className="block text-[10px] text-slate-400 leading-tight">from</span>
-                      <span className="text-sm font-semibold text-slate-900 tabular-nums">
-                        ₹{formatRupees(row.minPricePaise / 100)}
-                      </span>
+                  <div className="flex shrink-0 items-center justify-between gap-4 sm:justify-end sm:gap-6">
+                    <div className="text-left sm:text-right">
+                      <p className="text-sm text-slate-700">
+                        from <span className="font-semibold tabular-nums text-slate-900">{formatRupees(row.minPricePaise / 100)}</span>
+                        {saving && <span className="font-semibold text-emerald-700"> · {formatRupees(saving / 100)} less than you pay</span>}
+                      </p>
+                      <p className="text-xs text-slate-500">{deliveryTime(row.fastestLeadTimeHours)}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => openCatalog(row)}
-                      className={`inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg text-xs font-semibold whitespace-nowrap active:scale-[0.98] transition-colors ${
+                      className={`inline-flex items-center justify-center h-9 px-3.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                         selectedCount > 0
                           ? "bg-[#D3232A] hover:bg-[#b01e23] text-white"
                           : "bg-slate-900 hover:bg-slate-700 text-white"
                       }`}
                     >
-                      {selectedCount > 0 ? `Review (${selectedCount})` : "Order"}
-                      <ArrowRight className="h-3.5 w-3.5" />
+                      {selectedCount > 0 ? `Review order (${selectedCount})` : "Order"}
                     </button>
                   </div>
                 </li>
@@ -517,83 +427,39 @@ export default function SupplierMarketplaceSection({
       )}
 
       {/* Catalog & order dialog */}
-      {activeRow && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-5 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) closeCatalog();
-          }}
-        >
+      <TModal open={!!activeRow} onClose={closeCatalog} className="bg-black/40 p-4">
+        {activeRow && (
           <div
-            className="w-full max-w-3xl max-h-[92vh] flex flex-col bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
+            className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
             role="dialog"
             aria-modal="true"
             aria-labelledby="catalog-dialog-title"
           >
-            {/* Header */}
-            <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-slate-100 flex items-start justify-between gap-4">
-              <div className="flex items-start gap-3.5 min-w-0">
-                <div
-                  aria-hidden
-                  className="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center text-sm font-semibold shrink-0"
-                >
-                  {initialsOf(activeRow.supplier.name)}
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <h2 id="catalog-dialog-title" className="text-lg font-semibold text-slate-900 tracking-tight truncate">
-                      {activeRow.supplier.name}
-                    </h2>
-                    <BadgeCheck className="h-4 w-4 text-emerald-600 shrink-0" aria-label="Verified wholesaler" />
-                  </div>
-                  <div className="flex items-center gap-x-4 gap-y-1 text-xs text-slate-500 mt-1 flex-wrap">
-                    <span className="inline-flex items-center gap-1 font-medium text-slate-700">
-                      <Clock className="h-3.5 w-3.5 text-slate-400" />
-                      Delivers in {activeRow.fastestLeadTimeHours}h
-                    </span>
-                    {activeRow.supplier.address && (
-                      <span className="inline-flex items-center gap-1 min-w-0" title={activeRow.supplier.address}>
-                        <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                        <span className="truncate max-w-[220px]">{activeRow.supplier.address}</span>
-                      </span>
-                    )}
-                    {activeRow.supplier.contactPerson && (
-                      <span className="inline-flex items-center gap-1">
-                        <User className="h-3.5 w-3.5 text-slate-400" />
-                        {activeRow.supplier.contactPerson}
-                      </span>
-                    )}
-                    {activeRow.supplier.phone && (
-                      <a
-                        href={`tel:${activeRow.supplier.phone}`}
-                        className="inline-flex items-center gap-1 hover:text-slate-900 hover:underline"
-                      >
-                        <Phone className="h-3.5 w-3.5 text-slate-400" />
-                        {activeRow.supplier.phone}
-                      </a>
-                    )}
-                    {activeRow.supplier.deliveryTerms && (
-                      <span className="inline-flex items-center gap-1">
-                        <Truck className="h-3.5 w-3.5 text-slate-400" />
-                        {activeRow.supplier.deliveryTerms}
-                      </span>
-                    )}
-                  </div>
-                </div>
+            <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-4 py-4 sm:px-6">
+              <div className="min-w-0">
+                <h2 id="catalog-dialog-title" className="text-lg font-semibold tracking-tight text-slate-900">{activeRow.supplier.name}</h2>
+                <p className="mt-0.5 text-sm text-slate-500">
+                  {[deliveryTime(activeRow.fastestLeadTimeHours), activeRow.supplier.deliveryTerms, activeRow.supplier.address].filter(Boolean).join(" · ")}
+                </p>
+                {activeRow.supplier.phone && (
+                  <p className="text-sm text-slate-500">
+                    {activeRow.supplier.contactPerson}{" "}
+                    <a href={`tel:${activeRow.supplier.phone}`} className="tabular-nums hover:text-slate-900 hover:underline">{activeRow.supplier.phone}</a>
+                  </p>
+                )}
               </div>
               <button
                 type="button"
                 onClick={closeCatalog}
                 aria-label="Close"
-                title="Close (Esc)"
-                className="h-9 w-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors shrink-0"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
             {/* Toolbar */}
-            <div className="px-5 sm:px-6 py-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <div className="px-4 sm:px-6 py-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center gap-2.5">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
                 <input
@@ -602,7 +468,7 @@ export default function SupplierMarketplaceSection({
                   placeholder={`Search ${activeRow.totalItems} products`}
                   value={catalogSearch}
                   onChange={(e) => setCatalogSearch(e.target.value)}
-                  className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D3232A]/20 focus:border-[#D3232A]"
+                  className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-slate-900"
                 />
               </div>
               <div className="flex items-center gap-2 justify-between sm:justify-end">
@@ -611,7 +477,7 @@ export default function SupplierMarketplaceSection({
                     value={catalogCategory}
                     onChange={(e) => setCatalogCategory(e.target.value)}
                     aria-label="Category"
-                    className="h-9 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg px-2.5 focus:outline-none focus:ring-2 focus:ring-slate-300"
+                    className="h-9 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg px-2.5 focus:outline-none focus:border-slate-900"
                   >
                     <option value="All">All categories</option>
                     {catalogCategories.map((c) => (
@@ -661,13 +527,13 @@ export default function SupplierMarketplaceSection({
                     const isSelected = !!selected[item.id];
                     const qty = qtyOf(item);
                     const min = minQtyOf(item);
-                    const saving = savingsAgainstStock(item, inventoryItems);
+                    const saving = savingPaise(item, inventoryItems);
                     const checkboxId = `mkt-item-${item.id}`;
 
                     return (
                       <li
                         key={item.id}
-                        className={`flex items-center gap-3 px-5 sm:px-6 py-3 transition-colors ${
+                        className={`flex items-center gap-3 px-4 sm:px-6 py-3 transition-colors ${
                           isSelected ? "bg-red-50/40" : "hover:bg-slate-50"
                         }`}
                       >
@@ -681,29 +547,21 @@ export default function SupplierMarketplaceSection({
 
                         <label htmlFor={checkboxId} className="flex-1 min-w-0 cursor-pointer">
                           <span className="block text-sm font-medium text-slate-900 truncate">{item.name}</span>
-                          <span className="flex items-center gap-x-2 gap-y-0.5 flex-wrap mt-0.5 text-[11px] text-slate-500">
+                          <span className="flex items-center gap-x-2 gap-y-0.5 flex-wrap mt-0.5 text-xs text-slate-500">
                             <span className="tabular-nums">
-                              <span className="font-semibold text-slate-800">₹{formatRupees(item.pricePaise / 100)}</span>/{item.unit}
+                              <span className="font-semibold text-slate-800">{formatRupees(item.pricePaise / 100)}</span>/{item.unit}
                             </span>
                             <span aria-hidden>·</span>
                             <span>
-                              Min {Number(item.minOrderQty)} {item.unit}
+                              at least {Number(item.minOrderQty)} {item.unit}
                             </span>
                             {!item.inStock && (
                               <>
                                 <span aria-hidden>·</span>
-                                <span className="text-amber-700 font-medium">Pre-order</span>
+                                <span className="text-amber-800 font-medium">not in stock now</span>
                               </>
                             )}
-                            {saving && (
-                              <span
-                                className="inline-flex items-center gap-0.5 font-semibold text-emerald-700"
-                                title={`You currently pay ₹${formatRupees(saving.currentCostPaise / 100)}/${item.unit}`}
-                              >
-                                <TrendingDown className="h-3 w-3" />
-                                {saving.percent}% cheaper than now
-                              </span>
-                            )}
+                            {saving && <span className="font-semibold text-emerald-700">{formatRupees(saving / 100)} less than you pay</span>}
                           </span>
                         </label>
 
@@ -737,10 +595,10 @@ export default function SupplierMarketplaceSection({
 
                         <span
                           className={`hidden sm:block w-24 text-right text-sm tabular-nums shrink-0 ${
-                            isSelected ? "font-semibold text-slate-900" : "text-slate-300"
+                            isSelected ? "font-semibold text-slate-900" : "text-slate-500"
                           }`}
                         >
-                          ₹{formatRupees(Math.round(qty * item.pricePaise) / 100)}
+                          {formatRupees(Math.round(qty * item.pricePaise) / 100)}
                         </span>
                       </li>
                     );
@@ -750,7 +608,7 @@ export default function SupplierMarketplaceSection({
             </div>
 
             {/* Order footer */}
-            <div className="px-5 sm:px-6 py-4 border-t border-slate-200/80 bg-slate-50 flex items-center justify-between gap-4">
+            <div className="px-4 sm:px-6 py-4 border-t border-slate-200/80 bg-slate-50 flex items-center justify-between gap-4">
               <div className="min-w-0">
                 {orderSummary.items.length > 0 ? (
                   <>
@@ -758,11 +616,11 @@ export default function SupplierMarketplaceSection({
                       {orderSummary.items.length} {orderSummary.items.length === 1 ? "item" : "items"} selected
                     </span>
                     <span className="block text-lg font-semibold text-slate-900 tabular-nums">
-                      ₹{formatRupees(orderSummary.totalRupees)}
+                      {formatRupees(orderSummary.totalRupees)}
                     </span>
                   </>
                 ) : (
-                  <span className="text-sm text-slate-500">Tick products or press + to add them</span>
+                  <span className="text-sm text-slate-500">Tick what you want to order</span>
                 )}
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -777,16 +635,15 @@ export default function SupplierMarketplaceSection({
                   type="button"
                   onClick={placeOrder}
                   disabled={orderSummary.items.length === 0}
-                  className="inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-[#D3232A] hover:bg-[#b01e23] text-white text-sm font-semibold active:scale-[0.98] transition-colors disabled:bg-slate-300 disabled:cursor-not-allowed disabled:active:scale-100"
+                  className="inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-[#D3232A] hover:bg-[#b01e23] text-white text-sm font-semibold transition-colors disabled:bg-slate-300 disabled:cursor-not-allowed"
                 >
-                  <ShoppingCart className="h-4 w-4" />
-                  Create purchase order
+                  Continue
                 </button>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </TModal>
     </div>
   );
 }

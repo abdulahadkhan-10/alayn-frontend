@@ -1,5 +1,6 @@
 "use client";
 
+import { showToast } from "@/lib/toast";
 import Skeleton from "react-loading-skeleton";
 import "react-loading-skeleton/dist/skeleton.css";
 import { TModal } from "@/components/ui/TModal";
@@ -174,6 +175,9 @@ export default function MenuManagementComponent() {
     modifierGroupIds: [] as string[],
   });
 
+  // The dish as it was when the form opened, so saving sends only what was changed
+  const [openedItem, setOpenedItem] = useState(editItem);
+
   const [newCategory, setNewCategory] = useState({
     name: "",
     description: "",
@@ -294,16 +298,20 @@ export default function MenuManagementComponent() {
   const [toggleStatus] = useToggleMenuItemStatusMutation();
   const [deleteMenuItem, { isLoading: isDeletingItem }] = useDeleteMenuItemMutation();
 
-  const [itemToDelete, setItemToDelete] = useState<MenuItem | null>(null);
+  const [itemToDelete, setItemToDelete] = useState<(MenuItem & { copies: MenuItem[] }) | null>(null);
 
   const handleDeleteItem = async () => {
     if (!itemToDelete) return;
     try {
-      await deleteMenuItem({ id: itemToDelete.id, outletId: currentOutletId || undefined }).unwrap();
+      // With all outlets selected each outlet can have its own copy of the dish
+      const copies = currentOutletId ? [itemToDelete] : itemToDelete.copies;
+      for (const copy of copies) {
+        await deleteMenuItem({ id: copy.id, outletId: currentOutletId || "all" }).unwrap();
+      }
       setItemToDelete(null);
     } catch (error) {
       console.error("Failed to delete item:", error);
-      alert("Failed to delete item.");
+      setItemToDelete(null);
     }
   };
 
@@ -700,7 +708,7 @@ export default function MenuManagementComponent() {
     } catch (err) {
       console.error("Failed to create menu item:", err);
       // e.g. the image could not be saved to storage: say why instead of leaving the form open silently
-      alert((err as { data?: { error?: { message?: string } } })?.data?.error?.message || "Failed to save menu item.");
+      // The app-wide message already says what went wrong
     }
   };
 
@@ -729,7 +737,7 @@ export default function MenuManagementComponent() {
         isAvailable,
         outletId: currentOutletId || undefined,
       }).unwrap();
-      if (warning) alert(warning);
+      if (warning) showToast.warning("Please check the app", warning);
     } catch (err) {
       console.error("Failed to toggle availability:", err);
     }
@@ -752,7 +760,7 @@ export default function MenuManagementComponent() {
       console.error("Failed to toggle status across outlets:", err);
     } finally {
       setPendingStatusToggle(null);
-      if (appWarning) alert(appWarning);
+      if (appWarning) showToast.warning("Please check the app", appWarning);
     }
   };
 
@@ -797,7 +805,7 @@ export default function MenuManagementComponent() {
       : null;
     const finalCategoryId = matchedCategory ? matchedCategory.id : (item.categoryId || "");
 
-    setEditItem({
+    const opened = {
       id: item.id,
       name: item.name,
       description: item.description || "",
@@ -811,9 +819,13 @@ export default function MenuManagementComponent() {
       allRelatedItemIds: relatedItems ? relatedItems.map((r) => r.id) : [item.id],
       // All linked groups, including inactive ones, so saving the item doesn't silently unlink them
       modifierGroupIds: item.modifierGroupIds || (item.modifierGroups || []).map((mg: any) => mg.id),
-    });
+    };
+    setEditItem(opened);
+    setOpenedItem(opened);
     setIsEditItemOpen(true);
   };
+
+  const editPrices = [...new Set((Array.isArray(rawMenuItems) ? rawMenuItems : []).filter((i) => editItem.allRelatedItemIds.includes(i.id)).map((i) => i.price))];
 
   const handleUpdateItem = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -861,6 +873,8 @@ export default function MenuManagementComponent() {
         itemToOutlets.set(firstItemId, [...current, ...Array.from(remainingTargetOutlets)]);
       }
 
+      const changed = (key: keyof typeof editItem) => JSON.stringify(editItem[key]) !== JSON.stringify(openedItem[key]);
+
       for (const itemId of relatedIds) {
         const targetItem = (Array.isArray(rawMenuItems) ? rawMenuItems : []).find((i) => i.id === itemId);
         const itemOutletId = targetItem?.outletId || currentOutletId || null;
@@ -871,16 +885,16 @@ export default function MenuManagementComponent() {
         await updateMenuItem({
           id: itemId,
           data: {
-            name: editItem.name,
-            description: editItem.description,
-            price: parseFloat(editItem.price),
-            appPrice: editItem.appPrice ? parseFloat(editItem.appPrice) : null,
-            categoryId: targetCatId,
-            imageUrl: editItem.imageUrl,
-            isVeg: editItem.dietaryType !== "NON_VEG",
-            dietaryType: editItem.dietaryType,
+            // Each outlet keeps its own price, photo and so on unless that box was changed here
+            ...(changed("name") && { name: editItem.name }),
+            ...(changed("description") && { description: editItem.description }),
+            ...(changed("price") && { price: parseFloat(editItem.price) }),
+            ...(changed("appPrice") && { appPrice: editItem.appPrice ? parseFloat(editItem.appPrice) : null }),
+            ...(changed("categoryId") && { categoryId: targetCatId }),
+            ...(changed("imageUrl") && { imageUrl: editItem.imageUrl }),
+            ...(changed("dietaryType") && { isVeg: editItem.dietaryType !== "NON_VEG", dietaryType: editItem.dietaryType }),
+            ...(changed("modifierGroupIds") && { modifierGroupIds: editItem.modifierGroupIds }),
             outletIds: itemToOutlets.get(itemId) || [],
-            modifierGroupIds: editItem.modifierGroupIds,
           },
         }).unwrap();
       }
@@ -888,7 +902,7 @@ export default function MenuManagementComponent() {
     } catch (err) {
       console.error("Failed to update menu item:", err);
       // e.g. the image could not be saved to storage: say why instead of leaving the form open silently
-      alert((err as { data?: { error?: { message?: string } } })?.data?.error?.message || "Failed to save menu item.");
+      // The app-wide message already says what went wrong
     }
   };
 
@@ -904,10 +918,6 @@ export default function MenuManagementComponent() {
           <>
             <button
               onClick={() => {
-                if (isAllOutletsSelected) {
-                  alert("Please select a specific outlet to manage categories.");
-                  return;
-                }
                 setIsAddCategoryOpen(true);
               }}
               disabled={isAllOutletsSelected}
@@ -1035,7 +1045,7 @@ export default function MenuManagementComponent() {
             {/* 1. Primary Search Input */}
             <div className="relative flex-1 min-w-[200px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <input
+              <input aria-label="Search dishes or descriptions"
                 type="text"
                 placeholder="Search dishes or descriptions..."
                 value={searchQuery}
@@ -1058,7 +1068,7 @@ export default function MenuManagementComponent() {
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               {/* 2. Modern Searchable Category Combobox Popover */}
               <div className="relative" ref={categoryPopoverRef}>
-                <button
+                <button aria-label="Next"
                   type="button"
                   onClick={() => setIsCategoryPopoverOpen((prev) => !prev)}
                   className={`flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-medium transition cursor-pointer ${selectedCategory !== "ALL"
@@ -1080,7 +1090,8 @@ export default function MenuManagementComponent() {
                       <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-slate-400" />
                       <input
                         type="text"
-                        placeholder="Filter 100+ categories..."
+                        placeholder="Find a category"
+                        aria-label="Find a category"
                         value={categorySearchQuery}
                         onChange={(e) => setCategorySearchQuery(e.target.value)}
                         className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-none focus:border-[#1B2A4A]"
@@ -1138,13 +1149,38 @@ export default function MenuManagementComponent() {
                         );
                       })}
                     </div>
+                    {selectedCategoryObj && currentOutletId && (
+                      <div className="flex gap-2 border-t border-slate-100 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditCategory({ id: selectedCategoryObj.id, name: selectedCategoryObj.name });
+                            setIsCategoryPopoverOpen(false);
+                            setIsEditCategoryOpen(true);
+                          }}
+                          className="h-9 flex-1 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          Rename
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsCategoryPopoverOpen(false);
+                            setCategoryToDelete({ id: selectedCategoryObj.id, name: selectedCategoryObj.name });
+                          }}
+                          className="h-9 flex-1 rounded-lg border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-50"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
 
               {/* 3. Modern Status Combobox Popover */}
               <div className="relative" ref={statusPopoverRef}>
-                <button
+                <button aria-label="Next"
                   type="button"
                   onClick={() => setIsStatusPopoverOpen((prev) => !prev)}
                   className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium transition cursor-pointer ${statusFilter !== "ALL"
@@ -1188,7 +1224,7 @@ export default function MenuManagementComponent() {
 
               {/* 4. Modern Dietary Type Combobox Popover */}
               <div className="relative" ref={dietaryPopoverRef}>
-                <button
+                <button aria-label="Next"
                   type="button"
                   onClick={() => setIsDietaryPopoverOpen((prev) => !prev)}
                   className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium transition cursor-pointer ${dietaryFilter !== "ALL"
@@ -1245,7 +1281,7 @@ export default function MenuManagementComponent() {
 
               {/* 5. Modern Sort Combobox Popover */}
               <div className="relative" ref={sortPopoverRef}>
-                <button
+                <button aria-label="Next"
                   type="button"
                   onClick={() => setIsSortPopoverOpen((prev) => !prev)}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200/80 bg-slate-50/80 hover:bg-slate-100/80 text-xs font-medium text-slate-700 transition cursor-pointer"
@@ -1330,7 +1366,7 @@ export default function MenuManagementComponent() {
                 >
                   <span className="text-slate-400">{badge.label}:</span>
                   <span>{badge.value}</span>
-                  <button
+                  <button aria-label="Close"
                     type="button"
                     onClick={badge.onRemove}
                     className="p-0.5 text-slate-400 hover:text-slate-700 rounded transition cursor-pointer"
@@ -1513,7 +1549,8 @@ export default function MenuManagementComponent() {
                             <span>Edit</span>
                           </button>
                           <button
-                            onClick={() => setItemToDelete(item)}
+                            onClick={() => setItemToDelete({ ...item, copies: allRelatedItems })}
+                            aria-label={`Delete ${item.name}`}
                             className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:text-white hover:bg-rose-500 hover:border-rose-500 transition text-xs font-semibold inline-flex items-center"
                             title="Delete Item"
                           >
@@ -1550,7 +1587,7 @@ export default function MenuManagementComponent() {
               {/* Page Size Selector */}
               <div className="flex items-center gap-1.5 text-xs text-slate-500">
                 <span>Items per page:</span>
-                <select
+                <select aria-label="Rows per page"
                   value={pageSize}
                   onChange={(e) => {
                     setPageSize(Number(e.target.value));
@@ -1603,7 +1640,7 @@ export default function MenuManagementComponent() {
               <form onSubmit={handleCreateItem} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Item Name *</label>
-                  <input
+                  <input aria-label="Item Name"
                     type="text"
                     required
                     placeholder="e.g. Butter Chicken Special"
@@ -1656,7 +1693,7 @@ export default function MenuManagementComponent() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">Price (₹) *</label>
-                    <input
+                    <input aria-label="Price (₹)"
                       type="number"
                       step="0.01"
                       required
@@ -1668,7 +1705,7 @@ export default function MenuManagementComponent() {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">Category *</label>
-                    <select
+                    <select aria-label="Category"
                       required
                       value={newItem.categoryId}
                       onChange={(e) => setNewItem({ ...newItem, categoryId: e.target.value })}
@@ -1823,7 +1860,7 @@ export default function MenuManagementComponent() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Description</label>
-                  <textarea
+                  <textarea aria-label="Description"
                     rows={2}
                     placeholder="Short dish summary, ingredients..."
                     value={newItem.description}
@@ -1863,7 +1900,7 @@ export default function MenuManagementComponent() {
               <form onSubmit={handleCreateCategory} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Category Name *</label>
-                  <input
+                  <input aria-label="Category Name"
                     type="text"
                     required
                     placeholder="e.g. Starters, Beverages"
@@ -1875,7 +1912,7 @@ export default function MenuManagementComponent() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Description</label>
-                  <input
+                  <input aria-label="Description"
                     type="text"
                     placeholder="Optional category description"
                     value={newCategory.description}
@@ -1914,7 +1951,7 @@ export default function MenuManagementComponent() {
               <form onSubmit={handleUpdateItem} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Item Name *</label>
-                  <input
+                  <input aria-label="Item Name"
                     type="text"
                     required
                     placeholder="e.g. Butter Chicken Special"
@@ -1975,11 +2012,17 @@ export default function MenuManagementComponent() {
                       value={editItem.price}
                       onChange={(e) => setEditItem({ ...editItem, price: e.target.value })}
                       className="input"
+                      aria-label="Price"
                     />
+                    {editPrices.length > 1 && (
+                      <p className="mt-1 text-xs text-amber-800">
+                        Outlets charge {editPrices.map((p) => `₹${p}`).join(", ")}. Changing this sets one price for all of them.
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">Category *</label>
-                    <select
+                    <select aria-label="Category"
                       required
                       value={editItem.categoryId}
                       onChange={(e) => setEditItem({ ...editItem, categoryId: e.target.value })}
@@ -2054,6 +2097,9 @@ export default function MenuManagementComponent() {
                         {editItem.outletIds.length === specificBranches.length ? "Deselect All" : "Select All Outlets"}
                       </button>
                     </div>
+                    {editItem.allRelatedItemIds.length === 1 && editItem.outletIds.length > 1 && (
+                      <p className="mb-2 text-xs text-slate-600">These outlets share this dish, so a change here applies to all of them.</p>
+                    )}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-50 border border-slate-200 p-3 rounded-xl max-h-36 overflow-y-auto">
                       {specificBranches.map((b) => {
                         const isChecked = editItem.outletIds.includes(b.id);
@@ -2134,7 +2180,7 @@ export default function MenuManagementComponent() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Description</label>
-                  <textarea
+                  <textarea aria-label="Description"
                     rows={2}
                     placeholder="Short dish summary, ingredients..."
                     value={editItem.description}
@@ -2182,7 +2228,7 @@ export default function MenuManagementComponent() {
                     </p>
                   </div>
                 </div>
-                <button
+                <button aria-label="Close"
                   onClick={() => setPendingConfirmAction(null)}
                   className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 transition"
                 >
@@ -2256,7 +2302,7 @@ export default function MenuManagementComponent() {
                     </p>
                   </div>
                 </div>
-                <button
+                <button aria-label="Close"
                   onClick={() => setPendingStatusToggle(null)}
                   className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 transition"
                 >
@@ -2321,7 +2367,7 @@ export default function MenuManagementComponent() {
                 <div>
                   <h3 className="text-lg font-black text-slate-900 mb-1">Delete Menu Item</h3>
                   <p className="text-sm text-slate-500 leading-relaxed">
-                    Are you sure you want to delete <strong>"{itemToDelete.name}"</strong>? This action cannot be undone.
+                    <strong>{itemToDelete.name}</strong> will be removed from {currentOutletId ? `${specificBranches.find((b) => b.id === currentOutletId)?.name || "this outlet"} only. Other outlets keep it.` : "every outlet that sells it."} This cannot be undone.
                   </p>
                 </div>
               </div>
@@ -2365,7 +2411,7 @@ export default function MenuManagementComponent() {
                   </div>
                   <h3 className="text-xl font-bold text-[#1B2A4A]">Edit Category</h3>
                 </div>
-                <button
+                <button aria-label="Close"
                   onClick={() => setIsEditCategoryOpen(false)}
                   className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 transition"
                 >
@@ -2378,7 +2424,7 @@ export default function MenuManagementComponent() {
                   <label className="block text-sm font-semibold text-slate-700 mb-1">
                     Category Name <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <input aria-label="Category Name"
                     type="text"
                     required
                     value={editCategory.name}
@@ -2421,11 +2467,11 @@ export default function MenuManagementComponent() {
                   <h3 className="text-xl font-black text-slate-900 mb-2">Delete Category?</h3>
                   <div className="p-3 bg-rose-50 border border-rose-100 rounded-lg mb-2">
                     <p className="text-sm text-rose-800 font-medium">
-                      All menu items inside <strong>"{categoryToDelete.name}"</strong> will also be removed!
+                      Every dish in <strong>{categoryToDelete.name}</strong> will be deleted too.
                     </p>
                   </div>
                   <p className="text-xs text-slate-500 leading-relaxed font-semibold">
-                    This action is permanent and affects the selected outlets.
+                    This cannot be undone. Move the dishes to another category first if you want to keep them.
                   </p>
                 </div>
               </div>

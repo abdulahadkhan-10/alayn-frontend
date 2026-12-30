@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import Skeleton from "react-loading-skeleton";
-import { ArrowLeft, Building2, CheckCircle2, AlertTriangle, Loader2, Search } from "lucide-react";
+import { CheckCircle2, AlertTriangle, Loader2, Search } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import InventoryNavTabs from "@/components/Inventory/InventoryNavTabs";
 import { useBranch } from "@/lib/BranchContext";
@@ -64,18 +64,13 @@ export default function StockCountPage() {
 
   return (
     <>
-      <div className="flex flex-col min-h-full gap-6 max-w-[1500px] mx-auto pb-28">
+      <div className="flex flex-col min-h-full gap-6 max-w-[1500px] mx-auto">
         <PageHeader
           title="Count stock"
-          subtitle="Type what is on the shelf right now. Leave an item blank to skip it. Counting once a week is enough for Alayn to learn how fast you use each item and warn you before it runs out."
-          badge={
-              <span className="inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 px-3 py-0.5 text-xs font-bold text-[#D3232A]">
-                <Building2 className="h-3 w-3" /> {activeBranch?.name || "Main Branch"}
-              </span>
-          }
+          subtitle="Type what is on the shelf now. Leave an item empty to skip it. Once a week is enough."
           actions={
             <Link href="/inventory" className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs sm:text-sm font-bold text-slate-800 hover:bg-slate-50 transition-colors shadow-2xs">
-              <ArrowLeft className="h-4 w-4" /> Back to Inventory
+              Back to stock
             </Link>
           }
         />
@@ -116,7 +111,7 @@ export default function StockCountPage() {
 
         <div className="relative">
           <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-400 pointer-events-none" />
-          <input
+          <input aria-label="Find an item"
             type="search"
             placeholder="Find an item…"
             value={search}
@@ -173,12 +168,11 @@ export default function StockCountPage() {
           ))
         )}
         </div>
-      </div>
 
       {/* Save bar stays in reach on a phone while scrolling the list */}
       {items.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur px-4 py-3">
-          <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
+        <div className="sticky bottom-0 z-20 mx-auto mt-auto w-full max-w-3xl rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-lg">
+          <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-slate-600">
               {invalid
                 ? "Fix the numbers marked in red"
@@ -198,6 +192,7 @@ export default function StockCountPage() {
           </div>
         </div>
       )}
+      </div>
     </>
   );
 }

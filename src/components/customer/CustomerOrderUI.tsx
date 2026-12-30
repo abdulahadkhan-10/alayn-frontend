@@ -255,11 +255,19 @@ export default function CustomerOrderUI({ token }: { token: string }) {
     note: `Table ${tableNumber || ""} - ${businessName}`,
   });
 
+  const orderKeys = useRef(new Map<string, string>());
+  const orderKeyFor = (round: unknown) => {
+    const cartKey = JSON.stringify(round);
+    if (!orderKeys.current.has(cartKey)) orderKeys.current.set(cartKey, crypto.randomUUID());
+    return orderKeys.current.get(cartKey)!;
+  };
+  const clearOrderKeys = () => orderKeys.current.clear(); // ordering the same again is a new order
+
   const placeOrder = async () => {
     if (cart.length === 0 || isPlacingOrder) return;
     setIsPlacingOrder(true);
     try {
-      const res = await createQROrder({
+      const round = {
         tableToken: token,
         items: cart.map((l) => ({
           menuItemId: l.item.id,
@@ -269,8 +277,11 @@ export default function CustomerOrderUI({ token }: { token: string }) {
         })),
         customerName: guestName.trim() || undefined,
         customerPhone: guestPhone.trim() || undefined,
-      });
+      };
+      // The same cart sent again after a bad connection is recognised by the server, not cooked twice
+      const res = await createQROrder({ ...round, clientOrderId: orderKeyFor(round) });
       if (res.ok) {
+        clearOrderKeys();
         setCart([]);
         setIsCartOpen(false);
         await fetchMenu(true);

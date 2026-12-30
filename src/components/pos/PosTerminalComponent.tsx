@@ -1,5 +1,6 @@
 "use client";
 
+import { apiErrorMessage } from "@/lib/apiError";
 import { useTabsPill } from "@/lib/useTabsPill";
 import SkeletonCard from "@/components/ui/SkeletonCard";
 import { TModal } from "@/components/ui/TModal";
@@ -461,7 +462,7 @@ export default function PosTerminalComponent() {
       setDiscount(res.discountAmount);
       setCouponError(null);
     } catch (err: any) {
-      setCouponError(err?.data?.message || err?.message || "Coupon code does not exist");
+      setCouponError(apiErrorMessage(err, err?.message || "Coupon code does not exist"));
       setAppliedCoupon(null);
       setDiscount(0);
     }
@@ -947,7 +948,7 @@ export default function PosTerminalComponent() {
         return placeOffline("KITCHEN", payload.clientOrderId!);
       }
       console.error("Sending to kitchen failed:", err);
-      showPosError("Order not sent to kitchen", err?.data?.message || "Please try again.");
+      showPosError("Order not sent to kitchen", apiErrorMessage(err, "Please try again."));
     }
   });
 
@@ -1040,7 +1041,7 @@ export default function PosTerminalComponent() {
         return placeOffline("CHECKOUT", payload.clientOrderId!);
       }
       console.error("Order creation failed:", err);
-      showPosError("Order not created", err?.data?.message || "Please try again.");
+      showPosError("Order not created", apiErrorMessage(err, "Please try again."));
     }
   });
 
@@ -1304,7 +1305,7 @@ export default function PosTerminalComponent() {
               </div>
 
               {(isEditingNote || ci.notes) && (
-                <input
+                <input aria-label="Special instructions (e.g. less spicy)"
                   type="text"
                   autoFocus={isEditingNote && !ci.notes}
                   placeholder="Special instructions (e.g. less spicy)"
@@ -1919,7 +1920,7 @@ export default function PosTerminalComponent() {
                   <ul className="max-h-72 overflow-y-auto -mx-1 px-1 space-y-1.5">
                     {specificOutlets.map((outlet) => (
                       <li key={outlet.id}>
-                        <button
+                        <button aria-label="Next"
                           type="button"
                           onClick={() => {
                             setActiveBranch(outlet);
@@ -2006,6 +2007,8 @@ export default function PosTerminalComponent() {
                       <input
                         type="text"
                         placeholder="Name"
+                        aria-label="Customer name"
+                        maxLength={100}
                         value={customerName}
                         onChange={(e) => setCustomerName(e.target.value)}
                         className={`${inputClass} pl-8`}
@@ -2015,6 +2018,8 @@ export default function PosTerminalComponent() {
                       type="tel"
                       inputMode="numeric"
                       placeholder="Mobile number"
+                      aria-label="Customer mobile number"
+                      maxLength={20}
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value)}
                       className={inputClass}
@@ -2052,7 +2057,7 @@ export default function PosTerminalComponent() {
                     <div className="flex gap-2">
                       <div className="relative flex-1">
                         <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
-                        <input
+                        <input aria-label="Enter code"
                           type="text"
                           placeholder="Enter code"
                           value={couponInput}
