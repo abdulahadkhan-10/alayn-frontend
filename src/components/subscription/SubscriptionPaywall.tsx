@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Store, Lock, Loader2, ArrowRight, ChevronRight, X, AlertCircle } from "lucide-react";
-import { useBranch, Branch } from "@/lib/BranchContext";
+import { useBranch } from "@/lib/BranchContext";
 import {
   useInitiateOutletSubscriptionMutation,
   useVerifyOutletPaymentMutation,
@@ -15,18 +15,14 @@ import SubscriptionMonthSelector, { calculateSubscriptionPricing } from "./Subsc
 import PlanPicker from "./PlanPicker";
 import { usePlanCheckout } from "./usePlanCheckout";
 
-interface SubscriptionPaywallProps {
-  targetBranch?: Branch | null;
-}
-
-export default function SubscriptionPaywall({ targetBranch }: SubscriptionPaywallProps) {
+export default function SubscriptionPaywall() {
   const { branches, activeBranch, refreshBranches, setActiveBranch } = useBranch();
   const [initiateSubscription, { isLoading: isInitiating }] = useInitiateOutletSubscriptionMutation();
   const [verifyPayment, { isLoading: isVerifying }] = useVerifyOutletPaymentMutation();
   const [applyCoupon, { isLoading: isApplyingCoupon }] = useApplyCouponMutation();
 
+  // "All Outlets" is not a real outlet, so it can't be paid for: fall back to the first real one
   const branchToPay =
-    targetBranch ||
     (activeBranch?.id !== "all" ? activeBranch : null) ||
     branches.find((b) => b.id !== "all") ||
     null;

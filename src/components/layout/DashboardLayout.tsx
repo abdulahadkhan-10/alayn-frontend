@@ -40,7 +40,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { 
     branches, 
-    activeBranch,
     loading: branchesLoading, 
     isDemo, 
     hasActiveSubscription,
@@ -172,7 +171,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           id="main-content"
         >
           {showPaywall ? (
-            <SubscriptionPaywall targetBranch={activeBranch} />
+            <SubscriptionPaywall />
           ) : showProLock ? (
             <ProLockedPanel
               title="Shifts, attendance and leave"
