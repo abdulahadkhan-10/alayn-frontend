@@ -17,6 +17,7 @@ Alayn AI is an enterprise-grade, multi-tenant restaurant billing software and op
 5. **Workforce**: Shift scheduling, staff-requested shift swaps with manager approval, leave approvals, and a tablet clock-in kiosk.
 6. **Multi-Outlet Management**: Every outlet from one login, each with its own orders, stock and staff.
 7. **Ask Alayn AI**: Plain-language questions about sales, stock, staffing and menu performance.
+8. **Swiggy and Zomato Orders**: Accept orders, mark items sold out and update the menu from Alayn. Included in Alayn Pro, with no extra charge from Alayn.
 
 ## Pricing
 Two plans per outlet, + 18% GST: Alayn Basic ₹5,999 a year (yearly only); Alayn Pro ₹1,499 a month or ₹11,999 a year. Details: https://alayn.in/pricing

@@ -7,6 +7,7 @@ import SmoothScroll from "@/components/landing/motion/SmoothScroll";
 import { GlobalFieldProvider } from "@/components/landing/motion/GlobalField";
 import HeroScene from "@/components/landing/scenes/HeroScene";
 import TrustedByScene from "@/components/landing/scenes/TrustedByScene";
+import DeliveryAppsScene from "@/components/landing/scenes/DeliveryAppsScene";
 import ChaosScene from "@/components/landing/scenes/ChaosScene";
 import ConvergenceScene from "@/components/landing/scenes/ConvergenceScene";
 import RunningScene from "@/components/landing/scenes/RunningScene";
@@ -42,6 +43,7 @@ export default function LandingPage() {
           <LandingNav />
           <HeroScene />
           <TrustedByScene />
+          <DeliveryAppsScene />
           <ChaosScene />
           <ConvergenceScene />
           <RunningScene />
